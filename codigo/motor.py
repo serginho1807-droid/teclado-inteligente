@@ -163,10 +163,13 @@ class Motor:
         self.indice = sorted((sin_tildes(w), w) for w in self.frec)
         # Variantes con tilde de cada palabra: "mas" -> ["más"], "cancion" -> ["canción"]
         self.con_tilde = {}
+        self.tilde_raras = {}     # menos usadas: "camaleon" -> "camaleón" (se comprueba al usarla)
         for w, c in self.frec.items():
             b = sin_tildes(w)
             if b != w and c >= self.min_frec:
                 self.con_tilde.setdefault(b, []).append(w)
+            elif b != w and c >= 30 and c > self.frec.get(self.tilde_raras.get(b), 0):
+                self.tilde_raras[b] = w
         for lista in self.con_tilde.values():
             lista.sort(key=lambda x: -self.frec[x])
         self.win = None
@@ -266,6 +269,9 @@ class Motor:
             if self.win:
                 return not self.win.correcta(w)
             return self.falta_tilde(w)
+        rara = self.tilde_raras.get(w)
+        if rara and self.win and self.win.correcta(rara):
+            return not self.win.correcta(w)
         return False
 
     def proteger(self, palabra):
@@ -371,7 +377,9 @@ class Motor:
         if w in self.protegidas:
             return True
         # palabra real que tú usas a menudo ("claude"), aunque Windows no la tenga
-        if self.usuario.get(w, 0) >= 3 and self.frec.get(w, 0) >= RARA:
+        # (pero escribir mucho "rapido" sin tilde no la vuelve correcta)
+        if (self.usuario.get(w, 0) >= 3 and self.frec.get(w, 0) >= RARA
+                and not self.falta_ortografia(w)):
             return True
         if self.win:
             if self.win.correcta(w):
@@ -496,6 +504,13 @@ class Motor:
             elegida = self.eleccion(w, anterior)      # la que sueles elegir en la barra
             if elegida:
                 return elegida
+        if self.falta_ortografia(w) and w not in self.protegidas:
+            # solo existe con tilde: "nina" -> "niña" (no "Nina"); pero si es un
+            # nombre con tilde, el nombre: "canada" -> "Canadá" (no "cañada")
+            nombre = self.nombre_propio(w) if palabra.islower() else None
+            if nombre and nombre.lower() != w and sin_tildes(nombre.lower()) == w:
+                return nombre
+            return self._forma(self.por_base.get(w) or self.tilde_raras[w])
         if palabra.islower():                     # nombres propios con mayúscula
             nombre = self.nombre_propio(w)
             if nombre:
@@ -536,6 +551,9 @@ class Motor:
         b = sin_tildes(w)
         if b in self.por_base:                    # solo faltaba la tilde: "rapido" -> "rápido"
             return self.por_base[b]
+        rara = self.tilde_raras.get(b)            # menos usada: "camaleon" -> "camaleón"
+        if rara and b == w and self.win and self.win.correcta(rara):
+            return rara
         arreglo = self.arreglo_p(w)               # la p junto a la tilde: "intentpe"
         if arreglo:
             return arreglo
