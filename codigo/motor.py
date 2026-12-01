@@ -192,6 +192,10 @@ class Motor:
         self.propios_cache = {}
         self._indice_en = None
         self.protegidas = set()  # palabras que el usuario no quiere que se corrijan
+        # aprendido al momento de lo que tú arreglas a mano:
+        self.errores = {}        # "tinda" (o "anterior esta") -> {"a": "tienda", "n": veces}
+        self.elegidas = {}       # "anterior|pre" o "|pre" -> {palabra elegida: veces}
+        self.reesc_no = set()    # reescrituras hacia atrás que deshiciste
         self.cambios = False
         self.cargar()
 
@@ -206,6 +210,9 @@ class Motor:
             self.emojis_usuario = d.get("emojis", {})
             self.propios = d.get("propios", {})
             self.protegidas = set(d.get("protegidas", []))
+            self.errores = d.get("errores", {})
+            self.elegidas = d.get("elegidas", {})
+            self.reesc_no = set(d.get("reesc_no", []))
         except (OSError, ValueError):
             pass
 
@@ -218,7 +225,9 @@ class Motor:
             json.dump({"palabras": self.usuario, "bigramas": self.bigramas,
                        "trigramas": self.trigramas, "emojis": self.emojis_usuario,
                        "propios": self.propios,
-                       "protegidas": sorted(self.protegidas)}, f, ensure_ascii=False)
+                       "protegidas": sorted(self.protegidas),
+                       "errores": self.errores, "elegidas": self.elegidas,
+                       "reesc_no": sorted(self.reesc_no)}, f, ensure_ascii=False)
         os.replace(tmp, self.ruta)
         self.cambios = False
 
@@ -247,8 +256,79 @@ class Motor:
     def proteger(self, palabra):
         w = palabra.lower()
         self.protegidas.add(w)
+        self.errores.pop(w, None)
         self.usuario[w] = self.usuario.get(w, 0) + 2
         self.cambios = True
+
+    # ---------- aprender al momento de lo que arreglas tú ----------
+    VECES_APRENDER = 2
+
+    def aprender_error(self, mal, bien, anterior=None, peso=1):
+        """Lo arreglaste a mano: "tinda" -> "tienda". A la segunda vez (o a la
+        primera si deshiciste una corrección para ponerlo) ya lo hace solo.
+        Con `anterior` vale solo en ese contexto ("esta" -> "está" tras "como")."""
+        mal, bien = mal.lower(), bien.lower()
+        if not mal or mal == bien or not PALABRA_RE.fullmatch(mal) or len(mal) > 30:
+            return
+        if not PALABRA_RE.fullmatch(bien.replace(" ", "")):
+            return
+        k = f"{anterior.split()[-1].lower()} {mal}" if anterior else mal
+        e = self.errores.get(k)
+        if e and e["a"] == bien:
+            e["n"] += peso
+        else:
+            self.errores[k] = {"a": bien, "n": peso}
+        if not anterior:
+            self.protegidas.discard(mal)
+        if len(self.errores) > 5000:                    # olvidar los de una sola vez
+            for x in [x for x, v in self.errores.items() if v["n"] < 2][:1000]:
+                self.errores.pop(x)
+        self.cambios = True
+
+    def error_aprendido(self, w, anterior=None):
+        if anterior:
+            e = self.errores.get(f"{anterior.split()[-1].lower()} {w}")
+            if e and e["n"] >= self.VECES_APRENDER:
+                return e["a"]
+        e = self.errores.get(w)
+        return e["a"] if e and e["n"] >= self.VECES_APRENDER else None
+
+    def registrar_eleccion(self, escrito, palabra, anterior=None):
+        """Elegiste `palabra` en la barra tras escribir `escrito`: a la segunda
+        vez sale primera (F1 y amarillo)."""
+        e, p = escrito.lower(), palabra.lower()
+        if not e or e == p or not PALABRA_RE.fullmatch(p.replace(" ", "")):
+            return
+        claves = ["|" + e]
+        if anterior:
+            claves.append(f"{anterior.split()[-1].lower()}|{e}")
+        for k in claves:
+            d = self.elegidas.setdefault(k, {})
+            d[p] = d.get(p, 0) + 1
+        self.cambios = True
+
+    def eleccion(self, escrito, anterior=None):
+        e = escrito.lower()
+        claves = ([f"{anterior.split()[-1].lower()}|{e}"] if anterior else []) + ["|" + e]
+        for k in claves:
+            d = self.elegidas.get(k)
+            if d:
+                p = max(d, key=d.get)
+                if d[p] >= self.VECES_APRENDER:
+                    return p
+        return None
+
+    @staticmethod
+    def _clave_reesc(de, a):
+        return (" ".join(PALABRA_RE.findall(de.lower())) + ">"
+                + " ".join(PALABRA_RE.findall(a.lower())))
+
+    def rechazar_reesc(self, de, a):
+        self.reesc_no.add(self._clave_reesc(de, a))
+        self.cambios = True
+
+    def reesc_bloqueada(self, de, a):
+        return self._clave_reesc(de, a) in self.reesc_no
 
     def entrenar_texto(self, texto):
         """Aprende el estilo a partir de un texto ya escrito por el usuario."""
@@ -388,6 +468,13 @@ class Motor:
         w = palabra.lower()
         if len(w) < 2:
             return None
+        aprendido = self.error_aprendido(w, anterior)    # lo arreglaste tú antes
+        if aprendido:
+            return self._forma(aprendido)
+        if not self.conocida(w):
+            elegida = self.eleccion(w, anterior)      # la que sueles elegir en la barra
+            if elegida:
+                return elegida
         if palabra.islower():                     # nombres propios con mayúscula
             nombre = self.nombre_propio(w)
             if nombre:
@@ -790,6 +877,11 @@ class Motor:
                     break
                 if w != escrito.lower() and w not in res:
                     res.append(w)
+        elegida = self.eleccion(escrito, anterior)
+        if elegida and elegida != primero:
+            # la que sueles elegir: primera (segunda si el espacio pondrá otra)
+            res = [x for x in res if x != elegida]
+            res.insert(1 if primero else 0, elegida)
         return [aplicar_mayus(escrito, self._forma(w)) for w in res[:n]]
 
     def _forma(self, w):
