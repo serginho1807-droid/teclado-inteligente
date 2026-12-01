@@ -2,7 +2,10 @@
 cursor, así al volver a una palabra (Retroceso o flechas) la toma completa
 y vuelve a predecir. Escribe por medio de `salida`
 (en el programa real es SendInput; en las pruebas, un texto falso)."""
+import json
+import os
 import threading
+import time
 
 from motor import ACENTUADOS, INTERROGATIVOS, aplicar_mayus
 
@@ -13,6 +16,35 @@ FIN_FRASE = set(".!?¿¡\n")
 SIGNOS_PEGADOS = set(".,;:!?)…")      # van pegados a la palabra, sin espacio delante
 NO_CORREGIR_CON = {"\n"}   # con Enter el mensaje puede haberse enviado ya
 MAX_TEXTO = 3000
+
+
+class Diario:
+    """Diario de escritura: guarda en el PC (nunca se envía a ningún sitio) cómo
+    escribes, para analizar después qué te obliga a borrar y qué correcciones no
+    querías. Se activa con "diario": true en config.json (por defecto apagado).
+    
+    Un archivo por día en %APPDATA%\\TecladoInteligente\\diario\\AAAA-MM-DD.jsonl,
+    una línea JSON por suceso:
+      pal      palabra terminada: escrita (w), final (f, distinta si se corrigió)
+      reesc    el teclado reescribió hacia atrás (tildes por contexto, gramática)
+      rechazo  Retroceso justo después de una corrección
+      borrado  tanda de Retrocesos: texto antes de borrar y cómo quedó al terminar
+      elige    palabra elegida en la barra (lo escrito, la elegida, posición)
+      frase    texto completo al pulsar Enter"""
+    def __init__(self, carpeta):
+        self.carpeta = os.path.join(carpeta, "diario")
+        self.lock = threading.Lock()
+
+    def anotar(self, tipo, **datos):
+        datos = {"t": time.strftime("%H:%M:%S"), "e": tipo, **datos}
+        try:
+            with self.lock:
+                os.makedirs(self.carpeta, exist_ok=True)
+                ruta = os.path.join(self.carpeta, time.strftime("%Y-%m-%d") + ".jsonl")
+                with open(ruta, "a", encoding="utf-8") as f:
+                    f.write(json.dumps(datos, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
 
 
 class Controlador:
@@ -36,6 +68,24 @@ class Controlador:
         self.contrasena = False       # el cuadro activo es de contraseña
         self.campo_vacio = False      # lo avisa la barra: el cuadro de texto está vacío
         self.inicio_campo = False     # self.texto empieza al principio del cuadro/línea
+        self.diario = None            # Diario (diario.py) si está activado
+        self._borr = None             # tanda de Retrocesos en curso, para el diario
+
+    # ---------- diario de escritura ----------
+    def _d(self, tipo, **datos):
+        if self.diario and not (self.pausado or self.contrasena):
+            self.diario.anotar(tipo, **datos)
+            self._ult = (tipo, datos)
+
+    def _cola(self, n=60):
+        return self.texto[max(0, self.cur - n):self.cur]
+
+    def _cerrar_borrado(self):
+        """Terminaste la palabra tras borrar: anota qué había y cómo quedó."""
+        if self._borr:
+            b, self._borr = self._borr, None
+            self._d("borrado", antes=b["antes"], despues=self._cola(), n=b["n"],
+                    corr=b["corr"], reesc=b["reesc"])
 
     # ---------- ayudas sobre el texto ----------
     def _tramo(self):
@@ -80,6 +130,7 @@ class Controlador:
             self.cur -= 1000
 
     def reiniciar_sin_aviso(self):
+        self._borr = None
         self.texto, self.cur = "", 0
         self.ultima_corr = self.deshacer = None
         self.opciones_corr = False
@@ -266,7 +317,10 @@ class Controlador:
                     self.cur = i + len(corr) + 1
                     self.ultima_corr = (token, corr)
                     self.m.aprender(corr, self._anterior(i))
+                    self._d("pal", w=token, f=corr, s=sep)
+                self._cerrar_borrado()
                 if sep == "\n":
+                    self._d("frase", x=self.texto[-500:])
                     self.reiniciar_sin_aviso()
                 self.al_cambiar()
                 return
@@ -292,6 +346,7 @@ class Controlador:
                         self.cur = a + len(final) + 1
                         self.ultima_corr = (w, final)
                 self.m.aprender(final, anterior)
+                self._d("pal", w=w, f=final, s=sep, ant=anterior)
                 if (final[:1].isupper() and final[1:].islower() and len(final) > 2
                         and not self._inicio_frase(a)):
                     self.m.propio_visto(final)     # nombre escrito con mayúscula: aprenderlo
@@ -308,7 +363,9 @@ class Controlador:
                 self._signo_apertura(sep)
             if sep != "\n" and self.gramatica and self.cfg.get("tildes_contexto", True):
                 self._revisar_gramatica(sep in ".?!")
+            self._cerrar_borrado()
             if sep == "\n":                # tras Enter el chat suele vaciarse
+                self._d("frase", x=self.texto[-500:])
                 self.reiniciar_sin_aviso()
                 self.inicio_campo = True   # mensaje o línea nueva: mayúscula
         self.al_cambiar()
@@ -336,6 +393,7 @@ class Controlador:
         if n <= 0 or n > 150 or self.texto[ini:self.cur] == nuevo:
             return
         self.salida.reemplazar(n, nuevo)
+        self._d("reesc", de=self.texto[ini:self.cur], a=nuevo)
         self.texto = self.texto[:ini] + nuevo + self.texto[self.cur:]
         self.cur = ini + len(nuevo)
 
@@ -516,7 +574,16 @@ class Controlador:
             # tras una corrección, Retroceso borra normal; lo que escribiste
             # queda en la barra por si lo quieres recuperar
             self.espacio_auto = None
+            if not self._borr:
+                ult = getattr(self, "_ult", None)
+                self._borr = {"antes": self._cola(), "n": 0,
+                              "corr": list(self.ultima_corr) if self.ultima_corr else None,
+                              # justo después de reescribir hacia atrás: ¿la deshaces?
+                              "reesc": ([ult[1]["de"], ult[1]["a"]]
+                                        if ult and ult[0] == "reesc" else None)}
+            self._borr["n"] += 1
             if self.ultima_corr:                   # volviste atrás justo tras corregir
+                self._d("rechazo", de=self.ultima_corr[0], a=self.ultima_corr[1])
                 self.deshacer_ini = self.cur - 1 - len(self.ultima_corr[1])
                 self.rechazadas[self.ultima_corr[0].lower()] = self.ultima_corr[1]
                 if len(self.rechazadas) > 30:
@@ -579,6 +646,8 @@ class Controlador:
                 sep = self.texto[self.cur - 1]
                 ini = self.cur - 1 - len(corregida)
                 palabra = aplicar_mayus(original, self.visibles[i])
+                self._d("elige", escrito=original, corregida=corregida, palabra=palabra,
+                        pos=i, modo="opciones")
                 self.salida.reemplazar(len(corregida) + 1, palabra + sep)
                 anterior = self._anterior(ini)
                 self.texto = self.texto[:ini] + palabra + sep + self.texto[self.cur:]
@@ -601,6 +670,9 @@ class Controlador:
             actual = self.texto[a:b]
             palabra = aplicar_mayus(actual, self.visibles[i]) if actual else self.visibles[i]
             sep = "" if self.texto[b:b + 1] == " " else " "
+            self._d("elige", escrito=actual, palabra=palabra, pos=i,
+                    modo="deshacer" if self.deshacer else "normal",
+                    ant=self._anterior(a))
             # borra la palabra entera, también lo que queda a la derecha del cursor
             self.salida.reemplazar(self.cur - a, palabra + sep, b - self.cur)
             anterior = self._anterior(a)
@@ -614,6 +686,7 @@ class Controlador:
             else:
                 self.m.aprender(palabra, anterior)
             self.ultima_corr = self.deshacer = None
+            self._cerrar_borrado()
         self.al_cambiar()
         return True
 
