@@ -561,9 +561,11 @@ class App:
         indice = None
         if ctrl and not alt and 0x31 <= vk <= 0x39:   # Ctrl+1..9 (AltGr no)
             indice = vk - 0x31
+            self.ctl.via = "ctrl"
         if (self.cfg["teclas_F"] and not ctrl and not alt and not shift
                 and 0x70 <= vk <= 0x78 and self.rect_barra):   # F1..F9: una sola tecla
             indice = vk - 0x70
+            self.ctl.via = "F"
         if indice is not None:
             if indice < len(self.ctl.visibles):
                 self.ctl.elegir(indice)
@@ -571,6 +573,7 @@ class App:
             elif indice == len(self.ctl.visibles) and self.ctl.emoji:
                 self.ctl.elegir_emoji()                # la tecla de después: el emoji
                 self.oyente.suppress_event()
+        self.ctl.via = None
         try:
             self.caracter = traducir_tecla(vk, data.scanCode, hwnd)
         except Exception:
