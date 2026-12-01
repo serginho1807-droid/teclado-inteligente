@@ -1,21 +1,27 @@
 {
-  "version": "1.10",
-  "commit": "2c2bd1b030dac55b0275b92eadb2d012e396f251",
+  "version": "1.11",
+  "commit": "ee758e5d2de27fe5a871ca1562e24dba15244b71",
   "archivos": {
-    "teclado.py": "d8860170f99d9130365456c0359a205c4cfe22bd02d80b5933690ae0fae10e0b",
+    "teclado.py": "2f71ed1df4d318ee5250fea1443efa965e98d30483a74a64667bf351847ef202",
     "motor.py": "2484b1848a96322bdc166c91a2770dae5a97996c3ebd866d7e2a090574516199",
-    "controlador.py": "b765fb50bd76877ff208a733d4d7cdea0770744edb039e96b99fed5ab43a1e1c",
+    "controlador.py": "25f9a2592c92ca264a429df9bf03756b458046cbec1ee777c78f7aced7d2235a",
     "gramatica.py": "3e02b367d07b843d37ce53efe082f05e4ee18509c089693afa70e025100dc4ff",
     "uia.py": "51dbe875092d2a26a73d420aa4d9076569d13add18e5d936890bf18fa5974bbe",
     "ortografia_windows.py": "e739a70e910cfbfc0d02dfbd37b32511da9b3fe175304466da4299a6b6639acc",
     "actualizador.py": "eadf148e043502a22cda161113f3f164e6035b54abfdc3d4c3dc1245471511a3",
-    "version.py": "7e6b3f90027affa90d8b62a8f82d33bca6e884d709fcd44c01610cdea01c6c2c",
+    "version.py": "bbbcae6569d1e8319a8ba5119cd754c06a9a21d64cf6b9797fd304d05361578f",
     "emojis_datos.py": "bcaade2fd80c117aa69f7387cf7807c5e9639ef30d8ee335f080d7a43701fb34",
     "ingles_datos.py": "a64fd6b3ea7185d525391f149a5b129eec40e13b05884fe714415b5bf395ecba",
     "nombres_datos.py": "46d46037cb3e85dff5841bc6983e11f7da5fa705d2e24382e36da2b1b1a4498b"
   },
   "min_programa": "1.0",
   "historial": [
+    {
+      "version": "1.11",
+      "cambios": [
+        "Diario: teclas F, velocidad de la barra y palabras adivinadas"
+      ]
+    },
     {
       "version": "1.10",
       "cambios": [
