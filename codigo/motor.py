@@ -195,7 +195,7 @@ class Motor:
         # aprendido al momento de lo que tú arreglas a mano:
         self.errores = {}        # "tinda" (o "anterior esta") -> {"a": "tienda", "n": veces}
         self.elegidas = {}       # "anterior|pre" o "|pre" -> {palabra elegida: veces}
-        self.reesc_no = set()    # reescrituras hacia atrás que deshiciste
+        self.reesc_no = {}       # reescrituras hacia atrás que deshiciste -> veces
         self.cambios = False
         self.cargar()
 
@@ -209,10 +209,13 @@ class Motor:
             self.trigramas = d.get("trigramas", {})
             self.emojis_usuario = d.get("emojis", {})
             self.propios = d.get("propios", {})
-            self.protegidas = set(d.get("protegidas", []))
+            # nada protegido que vaya contra la ortografía ("cancion")
+            self.protegidas = {w for w in d.get("protegidas", [])
+                               if not self.falta_ortografia(w)}
             self.errores = d.get("errores", {})
             self.elegidas = d.get("elegidas", {})
-            self.reesc_no = set(d.get("reesc_no", []))
+            r = d.get("reesc_no", {})
+            self.reesc_no = r if isinstance(r, dict) else {k: 1 for k in r}
         except (OSError, ValueError):
             pass
 
@@ -227,7 +230,7 @@ class Motor:
                        "propios": self.propios,
                        "protegidas": sorted(self.protegidas),
                        "errores": self.errores, "elegidas": self.elegidas,
-                       "reesc_no": sorted(self.reesc_no)}, f, ensure_ascii=False)
+                       "reesc_no": self.reesc_no}, f, ensure_ascii=False)
         os.replace(tmp, self.ruta)
         self.cambios = False
 
@@ -253,8 +256,22 @@ class Motor:
                 sig[w] = sig.get(w, 0) + 1
         self.cambios = True
 
+    def falta_ortografia(self, w):
+        """¿Le falta la tilde (o la ñ) que exige la RAE? "cancion", "tambien",
+        "diseno". Eso nunca se aprende como bueno aunque lo deshagas."""
+        w = w.lower()
+        if " " in w:
+            return any(self.falta_ortografia(x) for x in w.split())
+        if self.por_base.get(w) and w != self.por_base[w]:
+            if self.win:
+                return not self.win.correcta(w)
+            return self.falta_tilde(w)
+        return False
+
     def proteger(self, palabra):
         w = palabra.lower()
+        if self.falta_ortografia(w):
+            return                                # va contra la ortografía: no
         self.protegidas.add(w)
         self.errores.pop(w, None)
         self.usuario[w] = self.usuario.get(w, 0) + 2
@@ -270,8 +287,8 @@ class Motor:
         mal, bien = mal.lower(), bien.lower()
         if not mal or mal == bien or not PALABRA_RE.fullmatch(mal) or len(mal) > 30:
             return
-        if not PALABRA_RE.fullmatch(bien.replace(" ", "")):
-            return
+        if not PALABRA_RE.fullmatch(bien.replace(" ", "")) or self.falta_ortografia(bien):
+            return                                # nunca aprender una falta de ortografía
         k = f"{anterior.split()[-1].lower()} {mal}" if anterior else mal
         e = self.errores.get(k)
         if e and e["a"] == bien:
@@ -297,7 +314,8 @@ class Motor:
         """Elegiste `palabra` en la barra tras escribir `escrito`: a la segunda
         vez sale primera (F1 y amarillo)."""
         e, p = escrito.lower(), palabra.lower()
-        if not e or e == p or not PALABRA_RE.fullmatch(p.replace(" ", "")):
+        if (not e or e == p or not PALABRA_RE.fullmatch(p.replace(" ", ""))
+                or self.falta_ortografia(p)):
             return
         claves = ["|" + e]
         if anterior:
@@ -324,11 +342,14 @@ class Motor:
                 + " ".join(PALABRA_RE.findall(a.lower())))
 
     def rechazar_reesc(self, de, a):
-        self.reesc_no.add(self._clave_reesc(de, a))
+        if self.falta_ortografia(" ".join(PALABRA_RE.findall(de))):
+            return                                # lo que dejaste tiene una falta: no
+        k = self._clave_reesc(de, a)
+        self.reesc_no[k] = self.reesc_no.get(k, 0) + 1
         self.cambios = True
 
     def reesc_bloqueada(self, de, a):
-        return self._clave_reesc(de, a) in self.reesc_no
+        return self.reesc_no.get(self._clave_reesc(de, a), 0) >= self.VECES_APRENDER
 
     def entrenar_texto(self, texto):
         """Aprende el estilo a partir de un texto ya escrito por el usuario."""
