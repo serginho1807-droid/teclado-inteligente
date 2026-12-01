@@ -348,6 +348,7 @@ class Controlador:
 
     def letra(self, ch):
         self._tecla()
+        self._ult_reesc = None
         with self.lock:
             self.ultima_corr = None
             self.opciones_corr = False
@@ -365,6 +366,7 @@ class Controlador:
     def simbolo(self, ch):
         if ch in SEPARADORES:
             return self.fin_palabra(ch)
+        self._ult_reesc = None
         with self.lock:              # número o símbolo: la palabra queda "sucia"
             self.ultima_corr = None
             self.opciones_corr = False
@@ -374,6 +376,7 @@ class Controlador:
 
     def fin_palabra(self, sep):
         self._tecla()
+        self._ult_reesc = None
         with self.lock:
             auto = getattr(self, "espacio_auto", None)
             self.espacio_auto = None
@@ -495,10 +498,12 @@ class Controlador:
         n = self.cur - ini
         if n <= 0 or n > 150 or self.texto[ini:self.cur] == nuevo:
             return
-        if self.m.reesc_bloqueada(self.texto[ini:self.cur], nuevo):
-            return                                 # ya la deshiciste otra vez
+        rae = getattr(self, "_regla_rae", False)
+        if not rae and self.m.reesc_bloqueada(self.texto[ini:self.cur], nuevo):
+            return                                 # ya la deshiciste otras veces
         self.salida.reemplazar(n, nuevo)
-        self._d("reesc", de=self.texto[ini:self.cur], a=nuevo)
+        self._ult_reesc = (self.texto[ini:self.cur], nuevo, rae)
+        self._d("reesc", de=self.texto[ini:self.cur], a=nuevo, rae=rae)
         self.texto = self.texto[:ini] + nuevo + self.texto[self.cur:]
         self.cur = ini + len(nuevo)
 
@@ -616,7 +621,11 @@ class Controlador:
         donde = self.m.inicio_pregunta([p.group() for p in palabras[:9]])
         if donde and donde[0] > 0:
             k += palabras[donde[0]].start()
-        self._reescribir(k, abre + self.texto[k:self.cur])
+        self._regla_rae = True                     # signo de apertura: regla de la RAE
+        try:
+            self._reescribir(k, abre + self.texto[k:self.cur])
+        finally:
+            self._regla_rae = False
 
     def _revisar_gramatica(self, cerrada):
         """Reglas generales de la RAE (tilde diacrítica) sobre la frase actual:
@@ -631,15 +640,19 @@ class Controlador:
             while i > 0 and self.texto[i - 1] not in ".!?\n¿¡" and self.cur - i < 300:
                 i -= 1
         frase = self.texto[i:self.cur]
-        cambios = [(a, b, n) for a, b, n in self.gramatica.revisar(frase, cerrada)
-                   if frase[a:b].lower() not in self.m.protegidas]
+        # reglas de la RAE: siempre, aunque la palabra esté protegida
+        cambios = list(self.gramatica.revisar(frase, cerrada))
         if not cambios:
             return
         nueva = frase
         for a, b, n in sorted(cambios, reverse=True):
             nueva = nueva[:a] + n + nueva[b:]
         primero = cambios[0][0]
-        self._reescribir(i + primero, nueva[primero:])
+        self._regla_rae = True
+        try:
+            self._reescribir(i + primero, nueva[primero:])
+        finally:
+            self._regla_rae = False
         self.ultima_corr = None
 
     def _tildes_pregunta(self):
@@ -668,7 +681,11 @@ class Controlador:
             partes.append(aplicar_mayus(m.group(), n) if m.group().lower() != n else m.group())
             pos = ib
         partes.append(t[pos:self.cur])
-        self._reescribir(ini, "".join(partes))
+        self._regla_rae = True                     # interrogativos con tilde: RAE
+        try:
+            self._reescribir(ini, "".join(partes))
+        finally:
+            self._regla_rae = False
         self.ultima_corr = None
         for k, (m, n) in enumerate(zip(trozos, nuevas)):
             if m.group().lower() != n and k + 1 < len(nuevas):
@@ -681,12 +698,12 @@ class Controlador:
             # queda en la barra por si lo quieres recuperar
             self.espacio_auto = None
             if not self._borr:
-                ult = getattr(self, "_ult", None)
+                ur = getattr(self, "_ult_reesc", None)
                 self._borr = {"antes": self._cola(), "n": 0,
                               "corr": list(self.ultima_corr) if self.ultima_corr else None,
                               # justo después de reescribir hacia atrás: ¿la deshaces?
-                              "reesc": ([ult[1]["de"], ult[1]["a"]]
-                                        if ult and ult[0] == "reesc" else None)}
+                              # (las reglas de la RAE no se aprenden a deshacer)
+                              "reesc": [ur[0], ur[1]] if ur and not ur[2] else None}
             self._borr["n"] += 1
             if self.ultima_corr:                   # volviste atrás justo tras corregir
                 self._d("rechazo", de=self.ultima_corr[0], a=self.ultima_corr[1])
