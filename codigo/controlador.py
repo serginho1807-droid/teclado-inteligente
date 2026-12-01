@@ -6,6 +6,7 @@ import json
 import os
 import threading
 import time
+from statistics import median
 
 from motor import ACENTUADOS, INTERROGATIVOS, aplicar_mayus
 
@@ -29,7 +30,11 @@ class Diario:
       reesc    el teclado reescribió hacia atrás (tildes por contexto, gramática)
       rechazo  Retroceso justo después de una corrección
       borrado  tanda de Retrocesos: texto antes de borrar y cómo quedó al terminar
-      elige    palabra elegida en la barra (lo escrito, la elegida, posición)
+      elige    palabra elegida en la barra (lo escrito, la elegida, posición,
+               con qué: F, ctrl, clic, espacio)
+      emoji    emoji elegido en la barra
+      lat      cada 100 cálculos: ms desde la tecla hasta la barra (p50/p90/máx)
+      tarde    espacio tras espacio con la barra aún sin calcular (se perdió el amarillo)
       frase    texto completo al pulsar Enter"""
     def __init__(self, carpeta):
         self.carpeta = os.path.join(carpeta, "diario")
@@ -70,6 +75,10 @@ class Controlador:
         self.inicio_campo = False     # self.texto empieza al principio del cuadro/línea
         self.diario = None            # Diario (diario.py) si está activado
         self._borr = None             # tanda de Retrocesos en curso, para el diario
+        self.via = None               # con qué se eligió en la barra (lo pone teclado.py)
+        self._t_tecla = None          # cuándo se pulsó la última tecla (para medir demora)
+        self._lat = []                # demoras (ms) hasta que la barra está calculada
+        self._pred = None             # qué mostró la barra en cada letra de la palabra
 
     # ---------- diario de escritura ----------
     def _d(self, tipo, **datos):
@@ -79,6 +88,35 @@ class Controlador:
 
     def _cola(self, n=60):
         return self.texto[max(0, self.cur - n):self.cur]
+
+    def _tecla(self):
+        if self.diario:
+            self._t_tecla = time.perf_counter()
+
+    def _via(self):
+        v, self.via = self.via, None
+        return v or "clic"
+
+    def _adivinada(self, a, final):
+        """Con cuántas letras la barra ya mostraba la palabra: k1 = primera
+        (la del espacio/F1), kn = en cualquier sitio. None = nunca."""
+        p = self._pred
+        if not p or p["a"] != a:
+            return None, None
+        f = final.lower()
+        k1 = min((k for k, v in p["h"].items() if v and v[0].lower() == f), default=None)
+        kn = min((k for k, v in p["h"].items() if f in (x.lower() for x in v)), default=None)
+        return k1, kn
+
+    def _medir(self):
+        if self._t_tecla is None:
+            return
+        self._lat.append((time.perf_counter() - self._t_tecla) * 1000)
+        self._t_tecla = None
+        if len(self._lat) >= 100:
+            v = sorted(self._lat)
+            self._lat = []
+            self._d("lat", p50=round(median(v)), p90=round(v[89]), max=round(v[-1]))
 
     def _cerrar_borrado(self):
         """Terminaste la palabra tras borrar: anota qué había y cómo quedó."""
@@ -179,6 +217,7 @@ class Controlador:
             self.espacio_auto = self.cur
             if palabra:
                 self.m.aprender_emoji(palabra, e)
+            self._d("emoji", palabra=palabra, emoji=e, via=self._via())
             self.emoji = None
         self.al_cambiar()
         return True
@@ -189,10 +228,14 @@ class Controlador:
         with self.lock:
             if not (self.resaltar and self.visibles
                     and getattr(self, "visibles_para", None) == (self.texto, self.cur)):
+                if (getattr(self, "visibles_para", None) != (self.texto, self.cur)
+                        and self.cur > 0 and self.texto[self.cur - 1] == " "):
+                    self._d("tarde", ant=self._anterior(self.cur))
                 return False                      # barra sin actualizar: no arriesgar
             a, b, _ = self._tramo()
             if a != b or self.cur == 0 or self.texto[self.cur - 1] != " ":
                 return False
+            self.via = "espacio"
         return self.elegir(0)
 
     def ver_opciones_correccion(self):
@@ -249,6 +292,7 @@ class Controlador:
         return q[-1] in ".!?" and len(q) < len(pre)
 
     def letra(self, ch):
+        self._tecla()
         with self.lock:
             self.ultima_corr = None
             self.opciones_corr = False
@@ -274,6 +318,7 @@ class Controlador:
         self.al_cambiar()
 
     def fin_palabra(self, sep):
+        self._tecla()
         with self.lock:
             auto = getattr(self, "espacio_auto", None)
             self.espacio_auto = None
@@ -346,7 +391,9 @@ class Controlador:
                         self.cur = a + len(final) + 1
                         self.ultima_corr = (w, final)
                 self.m.aprender(final, anterior)
-                self._d("pal", w=w, f=final, s=sep, ant=anterior)
+                if self.diario:
+                    k1, kn = self._adivinada(a, w)
+                    self._d("pal", w=w, f=final, s=sep, ant=anterior, k1=k1, kn=kn)
                 if (final[:1].isupper() and final[1:].islower() and len(final) > 2
                         and not self._inicio_frase(a)):
                     self.m.propio_visto(final)     # nombre escrito con mayúscula: aprenderlo
@@ -570,6 +617,7 @@ class Controlador:
                 self.m.cambiar_pareja(m.group(), n, nuevas[k + 1])
 
     def borrar(self):
+        self._tecla()
         with self.lock:
             # tras una corrección, Retroceso borra normal; lo que escribiste
             # queda en la barra por si lo quieres recuperar
@@ -647,7 +695,7 @@ class Controlador:
                 ini = self.cur - 1 - len(corregida)
                 palabra = aplicar_mayus(original, self.visibles[i])
                 self._d("elige", escrito=original, corregida=corregida, palabra=palabra,
-                        pos=i, modo="opciones")
+                        pos=i, modo="opciones", via=self._via())
                 self.salida.reemplazar(len(corregida) + 1, palabra + sep)
                 anterior = self._anterior(ini)
                 self.texto = self.texto[:ini] + palabra + sep + self.texto[self.cur:]
@@ -672,7 +720,7 @@ class Controlador:
             sep = "" if self.texto[b:b + 1] == " " else " "
             self._d("elige", escrito=actual, palabra=palabra, pos=i,
                     modo="deshacer" if self.deshacer else "normal",
-                    ant=self._anterior(a))
+                    ant=self._anterior(a), via=self._via())
             # borra la palabra entera, también lo que queda a la derecha del cursor
             self.salida.reemplazar(self.cur - a, palabra + sep, b - self.cur)
             anterior = self._anterior(a)
@@ -701,6 +749,13 @@ class Controlador:
             self.emoji = None
             self.emoji_completa = False
             palabras = self._calcular_palabras()
+            self._medir()
+            if self.diario:
+                a, b, _ = self._tramo()
+                if b == self.cur:
+                    if not self._pred or self._pred["a"] != a:
+                        self._pred = {"a": a, "h": {}}
+                    self._pred["h"].setdefault(self.cur - a, list(self.visibles))
             if self.cfg.get("emojis", True) and not (self.pausado or self.contrasena):
                 palabra, a, b = self._palabra_para_emoji()
                 self.emoji = self.m.emoji_para(palabra) if palabra else None
