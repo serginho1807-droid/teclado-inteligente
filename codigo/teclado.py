@@ -55,6 +55,7 @@ CONFIG_BASE = {
     "apps_excluidas": ["KeePass.exe", "KeePassXC.exe", "1Password.exe", "Bitwarden.exe",
                        "mstsc.exe", "LogonUI.exe"],
     "tamano_letra": 12,
+    "diario": False,           # guardar en el PC cómo escribes, para analizarlo (analizar_diario.py)
 }
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -230,6 +231,9 @@ class App:
             gram = None
         self.ctl = Controlador(self.motor, Salida(), cfg, al_cambiar=lambda: self.ui.put("act"),
                                gramatica=gram)
+        if cfg.get("diario"):
+            from controlador import Diario
+            self.ctl.diario = Diario(CARPETA_DATOS)
         self.excluir = {a.lower() for a in cfg["apps_excluidas"]}
         self.ventana_ant = None
         self.acento = None
