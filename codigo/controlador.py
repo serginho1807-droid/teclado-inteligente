@@ -6,9 +6,11 @@ import json
 import os
 import threading
 import time
+from difflib import SequenceMatcher
 from statistics import median
 
-from motor import ACENTUADOS, INTERROGATIVOS, aplicar_mayus
+from motor import (ACENTUADOS, INTERROGATIVOS, PALABRA_RE, aplicar_mayus, distancia,
+                   sin_tildes)
 
 ACENTUADOS_TODOS = ACENTUADOS | set(INTERROGATIVOS)
 
@@ -122,8 +124,60 @@ class Controlador:
         """Terminaste la palabra tras borrar: anota qué había y cómo quedó."""
         if self._borr:
             b, self._borr = self._borr, None
+            try:
+                self._aprender_de_borrado(b)
+            except Exception:
+                pass
             self._d("borrado", antes=b["antes"], despues=self._cola(), n=b["n"],
                     corr=b["corr"], reesc=b["reesc"])
+
+    @staticmethod
+    def _dedo(x, y):
+        """¿Error de dedo? (letra de más/de menos/cambiada o dos al revés)"""
+        if distancia(x, y) <= max(1, len(y) // 4):
+            return True
+        return (len(x) == len(y) and sum(p != q for p, q in zip(x, y)) == 2
+                and sorted(x) == sorted(y))
+
+    def _aprender_de_borrado(self, b):
+        """Aprende al momento de lo que acabas de arreglar con Retroceso."""
+        if self.pausado or self.contrasena:
+            return
+        antes = PALABRA_RE.findall(b["antes"])
+        despues = PALABRA_RE.findall(self._cola())
+        if len(b["antes"]) >= 60:
+            antes = antes[1:]
+        if len(self._cola()) >= 60:
+            despues = despues[1:]
+        dl = [w.lower() for w in despues]
+        if b.get("reesc"):
+            de, a = b["reesc"]
+            cambio = [(x.lower(), y.lower()) for x, y in
+                      zip(PALABRA_RE.findall(de), PALABRA_RE.findall(a)) if x.lower() != y.lower()]
+            if cambio and all(x in dl and y not in dl for x, y in cambio):
+                self.m.rechazar_reesc(de, a)        # volviste a dejarlo como estaba
+                return
+        sm = SequenceMatcher(a=[w.lower() for w in antes], b=dl, autojunk=False)
+        for op, i1, i2, j1, j2 in sm.get_opcodes():
+            if op != "replace" or i2 - i1 != j2 - j1:
+                continue
+            for k in range(i2 - i1):
+                x, y, j = antes[i1 + k].lower(), dl[j1 + k], j1 + k
+                ant = dl[j - 1] if j > 0 else None
+                corr = b.get("corr")
+                if corr and x == corr[1].lower():
+                    o = corr[0].lower()             # deshiciste una corrección
+                    if y == o:
+                        self.m.proteger(o)
+                    else:
+                        self.m.aprender_error(o, y, peso=2)
+                elif y.startswith(x) or x.startswith(y):
+                    continue                        # estaba a medio escribir
+                elif sin_tildes(x) == sin_tildes(y):
+                    # le pusiste (o quitaste) la tilde tú
+                    self.m.aprender_error(x, y, ant if self.m.conocida(x) else None)
+                elif not self.m.conocida(x) and self._dedo(x, y):
+                    self.m.aprender_error(x, y)
 
     # ---------- ayudas sobre el texto ----------
     def _tramo(self):
@@ -226,11 +280,12 @@ class Controlador:
         """Espacio justo después de un espacio: escribe la siguiente palabra que
         sueles poner (frases enteras a golpe de espacio). True si lo hizo."""
         with self.lock:
+            if (getattr(self, "visibles_para", None) != (self.texto, self.cur)
+                    and self.cur > 0 and self.texto[self.cur - 1] == " "):
+                self._d("tarde", ant=self._anterior(self.cur))
+                self._calcular_palabras()          # la siguiente palabra: solo diccionarios
             if not (self.resaltar and self.visibles
                     and getattr(self, "visibles_para", None) == (self.texto, self.cur)):
-                if (getattr(self, "visibles_para", None) != (self.texto, self.cur)
-                        and self.cur > 0 and self.texto[self.cur - 1] == " "):
-                    self._d("tarde", ant=self._anterior(self.cur))
                 return False                      # barra sin actualizar: no arriesgar
             a, b, _ = self._tramo()
             if a != b or self.cur == 0 or self.texto[self.cur - 1] != " ":
@@ -382,7 +437,8 @@ class Controlador:
                       and self._palabra_antes(a)[0] and not self.m.conocida(w.lower())):
                     pass       # con mayúscula en mitad de la frase y desconocida: un nombre
                 elif (self.cfg["autocorregir"] and sep not in NO_CORREGIR_CON
-                        and len(w) >= self.cfg["min_letras_autocorregir"]):
+                        and (len(w) >= self.cfg["min_letras_autocorregir"]
+                             or self.m.error_aprendido(w.lower(), anterior))):
                     corr = self.m.reemplazo(w, anterior)
                     if corr:
                         final = aplicar_mayus(w, corr)
@@ -439,6 +495,8 @@ class Controlador:
         n = self.cur - ini
         if n <= 0 or n > 150 or self.texto[ini:self.cur] == nuevo:
             return
+        if self.m.reesc_bloqueada(self.texto[ini:self.cur], nuevo):
+            return                                 # ya la deshiciste otra vez
         self.salida.reemplazar(n, nuevo)
         self._d("reesc", de=self.texto[ini:self.cur], a=nuevo)
         self.texto = self.texto[:ini] + nuevo + self.texto[self.cur:]
@@ -733,6 +791,8 @@ class Controlador:
                 self.m.proteger(palabra)          # no volver a corregirla
             else:
                 self.m.aprender(palabra, anterior)
+                if actual and not self.deshacer:
+                    self.m.registrar_eleccion(actual, palabra, anterior)
             self.ultima_corr = self.deshacer = None
             self._cerrar_borrado()
         self.al_cambiar()
