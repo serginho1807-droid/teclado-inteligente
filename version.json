@@ -1,21 +1,27 @@
 {
-  "version": "1.12",
-  "commit": "9e33c5e2b002ba1e2da3d2a24dd5df542d41499a",
+  "version": "1.13",
+  "commit": "2c9059a98dbd9242158aeb17c789d601ca3a2fa0",
   "archivos": {
     "teclado.py": "2f71ed1df4d318ee5250fea1443efa965e98d30483a74a64667bf351847ef202",
-    "motor.py": "5d2d7c6ed46d2a1de289ad0e2a31198dbd765e7f6023b6229a0a9b013405cb70",
-    "controlador.py": "778f7b2835b2841d9a5dacc25fedce280b1ac9df9765d4a92eb112c5ea395497",
+    "motor.py": "a639337e3421509cef64fde61057fd0ff91cfe16ab2ef109700ed90a0fb25971",
+    "controlador.py": "f8aefa9d48653e287e8b35f3e58a673c0315228ca23cda924f25304f7d40794d",
     "gramatica.py": "3e02b367d07b843d37ce53efe082f05e4ee18509c089693afa70e025100dc4ff",
     "uia.py": "51dbe875092d2a26a73d420aa4d9076569d13add18e5d936890bf18fa5974bbe",
     "ortografia_windows.py": "e739a70e910cfbfc0d02dfbd37b32511da9b3fe175304466da4299a6b6639acc",
     "actualizador.py": "eadf148e043502a22cda161113f3f164e6035b54abfdc3d4c3dc1245471511a3",
-    "version.py": "be4692ae80020d1f1fd3a2c12679f4613d22d6752d13044a794a3d4857cce5db",
+    "version.py": "cc145c252103e0c01e27412fdad12f29c9c135b0fab988bc36a60f48cfbe2009",
     "emojis_datos.py": "bcaade2fd80c117aa69f7387cf7807c5e9639ef30d8ee335f080d7a43701fb34",
     "ingles_datos.py": "a64fd6b3ea7185d525391f149a5b129eec40e13b05884fe714415b5bf395ecba",
     "nombres_datos.py": "46d46037cb3e85dff5841bc6983e11f7da5fa705d2e24382e36da2b1b1a4498b"
   },
   "min_programa": "1.0",
   "historial": [
+    {
+      "version": "1.13",
+      "cambios": [
+        "El aprendizaje nunca rompe la ortografia ni las reglas de la RAE"
+      ]
+    },
     {
       "version": "1.12",
       "cambios": [
