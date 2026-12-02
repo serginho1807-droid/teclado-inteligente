@@ -451,7 +451,7 @@ class Controlador:
                         self.ultima_corr = (w, final)
                 self.m.aprender(final, anterior)
                 if self.diario:
-                    k1, kn = self._adivinada(a, w)
+                    k1, kn = self._adivinada(a, final)
                     self._d("pal", w=w, f=final, s=sep, ant=anterior, k1=k1, kn=kn)
                 if (final[:1].isupper() and final[1:].islower() and len(final) > 2
                         and not self._inicio_frase(a)):
@@ -641,7 +641,15 @@ class Controlador:
                 i -= 1
         frase = self.texto[i:self.cur]
         # reglas de la RAE: siempre, aunque la palabra esté protegida
-        cambios = list(self.gramatica.revisar(frase, cerrada))
+        cambios = []
+        for a, b, n in self.gramatica.revisar(frase, cerrada):
+            if frase[a:b].lower() in ("el", "tu", "mi") and n.lower() in ("él", "tú", "mí"):
+                sig = PALABRA_RE.search(frase, b)
+                if sig and frase[b:sig.start()].strip() == "" and (
+                        self.m.es_ingles(sig.group().lower())
+                        or not self.m.conocida(sig.group().lower())):
+                    continue          # "el gym", "el wallpanel": artículo + palabra extranjera
+            cambios.append((a, b, n))
         if not cambios:
             return
         nueva = frase
