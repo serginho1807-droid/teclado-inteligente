@@ -300,7 +300,7 @@ class App:
         self.mi_hwnd = user32.GetParent(b.winfo_id())
         ex = user32.GetWindowLongW(self.mi_hwnd, -20)
         user32.SetWindowLongW(self.mi_hwnd, -20, ex | 0x08000000 | 0x80 | 0x08)
-        self.root.after(30, self.revisar_cola)
+        self.root.after(10, self.revisar_cola)
         self.root.after(30000, self.autoguardar)
         self.root.after(400, self.vigilar_foco)
 
@@ -336,7 +336,7 @@ class App:
             self.aviso(aviso)
         elif hay:
             self.mostrar(self.ctl.calcular())
-        self.root.after(30, self.revisar_cola)
+        self.root.after(10, self.revisar_cola)
 
     def mostrar(self, sugs, aviso=None):
         b = self.barra
