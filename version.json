@@ -1,21 +1,33 @@
 {
-  "version": "1.14",
-  "commit": "053b7e2e5bfc82621a19be45839f6ce85f7c1ace",
+  "version": "1.15",
+  "commit": "498c758ae2c238305d031aeafe94e0cacdee51df",
   "archivos": {
-    "teclado.py": "2f71ed1df4d318ee5250fea1443efa965e98d30483a74a64667bf351847ef202",
-    "motor.py": "be88d18b976751ec3740e1c3c36109a81afd81e1a60a22caa57432a26b40bd6a",
-    "controlador.py": "f8aefa9d48653e287e8b35f3e58a673c0315228ca23cda924f25304f7d40794d",
-    "gramatica.py": "3e02b367d07b843d37ce53efe082f05e4ee18509c089693afa70e025100dc4ff",
+    "teclado.py": "fa51e5bce20b3d2a5c1b98ff4657f22d29c651d5a55f83ccc6d8e85abeff315b",
+    "motor.py": "01fea94979967b6d5045dba83ab924e97abcdaf2f22ae5f27edfcad9a5ea7db3",
+    "controlador.py": "19f5ca82086c005ea9fbfe039ee1723bfa19a07901698dab0af3ea6486095bd5",
+    "gramatica.py": "c093f7229037536f4ab79699d89790b84cf0b2eee75ea625301becf2d8edd401",
     "uia.py": "51dbe875092d2a26a73d420aa4d9076569d13add18e5d936890bf18fa5974bbe",
     "ortografia_windows.py": "e739a70e910cfbfc0d02dfbd37b32511da9b3fe175304466da4299a6b6639acc",
     "actualizador.py": "eadf148e043502a22cda161113f3f164e6035b54abfdc3d4c3dc1245471511a3",
-    "version.py": "11e0bd3ebb11622fe72b91aaee75ea13ec16f34f0ae416f9413e2f640bb22299",
+    "version.py": "633567ec48bb30af54ac919bfc0b007adb8dc3102b074e0f1799345ac6c42d08",
     "emojis_datos.py": "bcaade2fd80c117aa69f7387cf7807c5e9639ef30d8ee335f080d7a43701fb34",
     "ingles_datos.py": "a64fd6b3ea7185d525391f149a5b129eec40e13b05884fe714415b5bf395ecba",
     "nombres_datos.py": "46d46037cb3e85dff5841bc6983e11f7da5fa705d2e24382e36da2b1b1a4498b"
   },
   "min_programa": "1.0",
   "historial": [
+    {
+      "version": "1.15",
+      "cambios": [
+        "Barra hasta 10 veces mas rapida",
+        "letras al reves (queiro)",
+        "tilde en vez de p (ara=para)",
+        "ay/hay",
+        "el gym",
+        "mi mam\u00e1",
+        "tus palabras propias en la barra"
+      ]
+    },
     {
       "version": "1.14",
       "cambios": [
