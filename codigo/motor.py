@@ -1,6 +1,7 @@
 """Motor del teclado: diccionario, sugerencias, corrección y aprendizaje.
 No depende de Windows, así se puede probar solo (pruebas.py)."""
 import bisect
+import functools
 import json
 import math
 import os
@@ -126,6 +127,7 @@ def _cargar_emojis():
     return _cargar_datos("emojis_datos", "EMOJIS")
 
 
+@functools.lru_cache(maxsize=300000)
 def sin_tildes(s):
     return "".join(c for c in unicodedata.normalize("NFD", s)
                    if unicodedata.category(c) != "Mn")
@@ -195,12 +197,15 @@ class Motor:
         self.propios_cache = {}
         self._indice_en = None
         self.protegidas = set()  # palabras que el usuario no quiere que se corrijan
+        self._erratas = {}
         # aprendido al momento de lo que tú arreglas a mano:
         self.errores = {}        # "tinda" (o "anterior esta") -> {"a": "tienda", "n": veces}
         self.elegidas = {}       # "anterior|pre" o "|pre" -> {palabra elegida: veces}
         self.reesc_no = {}       # reescrituras hacia atrás que deshiciste -> veces
         self.cambios = False
         self.cargar()
+        for w in self.usuario:          # dejar listas tus palabras: la barra va más rápida
+            sin_tildes(w)
 
     # ---------- datos del usuario ----------
     def cargar(self):
@@ -214,7 +219,7 @@ class Motor:
             self.propios = d.get("propios", {})
             # nada protegido que vaya contra la ortografía ("cancion")
             self.protegidas = {w for w in d.get("protegidas", [])
-                               if not self.falta_ortografia(w)}
+                               if not self.falta_ortografia(w) and not self.es_errata(w)}
             self.errores = d.get("errores", {})
             self.elegidas = d.get("elegidas", {})
             r = d.get("reesc_no", {})
@@ -274,9 +279,30 @@ class Motor:
             return not self.win.correcta(w)
         return False
 
+    def es_errata(self, w):
+        return bool(self.errata_de(w))
+
+    def errata_de(self, w):
+        """"queiro", "croe", "mejro": dos letras al revés de una palabra muy
+        corriente que Windows no acepta. Casi seguro un error de dedo."""
+        w = w.lower()
+        if w in self._erratas:
+            return self._erratas[w]
+        r = None
+        if self.win and len(w) >= 3 and not self.win.correcta(w):
+            for i in range(len(w) - 1):
+                c = w[:i] + w[i + 1] + w[i] + w[i + 2:]
+                if c != w and self.frec.get(c, 0) >= COMUN and self.win.correcta(c):
+                    r = c
+                    break
+        if len(self._erratas) > 20000:
+            self._erratas.clear()
+        self._erratas[w] = r
+        return r
+
     def proteger(self, palabra):
         w = palabra.lower()
-        if self.falta_ortografia(w):
+        if self.falta_ortografia(w) or self.es_errata(w):
             return                                # va contra la ortografía: no
         self.protegidas.add(w)
         self.errores.pop(w, None)
@@ -293,7 +319,8 @@ class Motor:
         mal, bien = mal.lower(), bien.lower()
         if not mal or mal == bien or not PALABRA_RE.fullmatch(mal) or len(mal) > 30:
             return
-        if not PALABRA_RE.fullmatch(bien.replace(" ", "")) or self.falta_ortografia(bien):
+        if (not PALABRA_RE.fullmatch(bien.replace(" ", "")) or self.falta_ortografia(bien)
+                or self.es_errata(bien)):
             return                                # nunca aprender una falta de ortografía
         k = f"{anterior.split()[-1].lower()} {mal}" if anterior else mal
         e = self.errores.get(k)
@@ -379,7 +406,7 @@ class Motor:
         # palabra real que tú usas a menudo ("claude"), aunque Windows no la tenga
         # (pero escribir mucho "rapido" sin tilde no la vuelve correcta)
         if (self.usuario.get(w, 0) >= 3 and self.frec.get(w, 0) >= RARA
-                and not self.falta_ortografia(w)):
+                and not self.falta_ortografia(w) and not self.es_errata(w)):
             return True
         if self.win:
             if self.win.correcta(w):
@@ -483,11 +510,17 @@ class Motor:
         return mejor
 
     def arreglo_p(self, w):
-        """La p está junto a la tecla de tilde: "intentpe"/"intentpé" -> "intenté"."""
+        """La p está junto a la tecla de tilde: "intentpe"/"intentpé" -> "intenté",
+        y al revés, la tilde en lugar de la p: "ára" -> "para", "ues" -> no."""
         for i, ch in enumerate(w):
             if ch == "p" and 0 < i < len(w) - 1 and w[i + 1] in TILDES:
                 cand = w[:i] + TILDES[w[i + 1]] + w[i + 2:]
                 if self.conocida(cand):
+                    return cand
+        for i, ch in enumerate(w):
+            if ch in "áéíóú":
+                cand = w[:i] + "p" + sin_tildes(ch) + w[i + 1:]
+                if self.frec.get(cand, 0) >= COMUN and self.conocida(cand):
                     return cand
         return None
 
@@ -497,6 +530,9 @@ class Motor:
         w = palabra.lower()
         if len(w) < 2:
             return None
+        if w in ("mama", "papa", "mamas") and anterior and anterior.split()[-1].lower() in (
+                "mi", "tu", "su", "mis", "tus", "sus", "nuestra", "nuestro", "vuestra", "vuestro"):
+            return {"mama": "mamá", "papa": "papá", "mamas": "mamás"}[w]   # "papas": comida
         aprendido = self.error_aprendido(w, anterior)    # lo arreglaste tú antes
         if aprendido:
             return self._forma(aprendido)
@@ -557,6 +593,9 @@ class Motor:
         arreglo = self.arreglo_p(w)               # la p junto a la tilde: "intentpe"
         if arreglo:
             return arreglo
+        errata = self.errata_de(w)                # dos letras al revés: "queiro"
+        if errata:
+            return errata
         # anglicismos de uso diario ("reels", "streamer", "gamer") y plurales de
         # palabras que existen ("tiktoks"): no "corregirlos" a otra cosa
         if self.frec_ingles(w) >= 500:
@@ -591,10 +630,14 @@ class Motor:
                 continue                      # no proponer "tambien" si existe "también"
             puntuadas[w] = self.puntos(w, anterior)
         for w, veces in self.usuario.items():
+            # primero lo barato (¿empieza así?), y solo entonces preguntar a Windows
             if (veces >= 2 and len(w) > len(p) and w not in puntuadas
-                    and (w in self.protegidas or (self.win and self.win.correcta(w)))):
-                if (w.startswith(p) if con_tilde else sin_tildes(w).startswith(bp)):
-                    puntuadas[w] = self.puntos(w, anterior)
+                    and (w.startswith(p) if con_tilde else sin_tildes(w).startswith(bp))
+                    and (w in self.protegidas or (self.win and self.win.correcta(w))
+                         # palabra tuya que Windows no tiene ("wallpanel"), sin faltas
+                         or (veces >= 3 and not self.es_errata(w)
+                             and not self.falta_ortografia(w)))):
+                puntuadas[w] = self.puntos(w, anterior)
         res = []
         for w in sorted(puntuadas, key=puntuadas.get, reverse=True):
             if self.win and sin_tildes(w) != w and not self.win.correcta(w):
