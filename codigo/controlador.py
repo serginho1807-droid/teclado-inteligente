@@ -169,8 +169,12 @@ class Controlador:
                     o = corr[0].lower()             # deshiciste una corrección
                     if y == o:
                         self.m.proteger(o)
+                    elif o.startswith(y):
+                        continue                    # borraste de más: no dice nada
                     else:
-                        self.m.aprender_error(o, y, peso=2)
+                        # otra forma de la palabra ("descar" -> descargarla): a la 2.ª vez;
+                        # otra palabra distinta: a la primera
+                        self.m.aprender_error(o, y, peso=1 if y.startswith(o) else 2)
                 elif y.startswith(x) or x.startswith(y):
                     continue                        # estaba a medio escribir
                 elif sin_tildes(x) == sin_tildes(y):
@@ -449,7 +453,8 @@ class Controlador:
                         self.texto = self.texto[:a] + final + sep + self.texto[self.cur:]
                         self.cur = a + len(final) + 1
                         self.ultima_corr = (w, final)
-                self.m.aprender(final, anterior)
+                if final == w or self.m.usuario.get(final.lower(), 0) or self.m.corriente(final.lower()):
+                    self.m.aprender(final, anterior)
                 if self.diario:
                     k1, kn = self._adivinada(a, final)
                     self._d("pal", w=w, f=final, s=sep, ant=anterior, k1=k1, kn=kn)
