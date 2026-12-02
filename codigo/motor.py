@@ -13,6 +13,11 @@ import wordfreq
 # Frecuencias reales del español (wordfreq), en apariciones por cada mil millones
 COMUN = 30000      # palabra corriente (≈ zipf 4.5)
 RARA = 300         # palabra muy poco usada (≈ zipf 2.5)
+FREC_PONER = 3000  # el espacio solo completa con palabras al menos así de usadas (o tuyas)
+FREC_CORREGIR = 1000  # y solo corrige a palabras al menos así ("etarras", "kétchup" no)
+# palabritas que se escriben pegadas a la siguiente: "aveces", "porfavor", "aque"
+UNIDAS = {"a", "de", "en", "por", "con", "sin", "para", "que", "lo", "la", "el", "se", "me",
+          "te", "le", "al", "del", "un", "una", "no", "ya", "y", "o", "mi", "tu", "su", "es"}
 COUN_ERRATA = 100000   # por debajo de esto, si Windows no la conoce, es una errata
 
 TILDES = {"a": "á", "e": "é", "i": "í", "o": "ó", "u": "ú",
@@ -142,6 +147,17 @@ def distancia(a, b):
             nueva.append(min(fila[j] + 1, nueva[j - 1] + 1, fila[j - 1] + (ca != cb)))
         fila = nueva
     return fila[-1]
+
+
+def osa(a, b):
+    """Distancia contando dos letras al revés como un solo error."""
+    d = [[i + j if i * j == 0 else 0 for j in range(len(b) + 1)] for i in range(len(a) + 1)]
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] != b[j - 1]))
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                d[i][j] = min(d[i][j], d[i - 2][j - 2] + 1)
+    return d[-1][-1]
 
 
 def aplicar_mayus(original, sugerida):
@@ -439,11 +455,13 @@ class Motor:
         if b in self.por_base:            # solo faltaban tildes / ñ
             return self.por_base[b]
         if self.win:                      # corrector de Windows: muy fiable
-            for s in self.win.sugerir(w, 3):
-                s = s.lower()
-                if " " not in s and distancia(w, s) <= 2:
-                    return s
-            return None
+            # la más parecida ("usaer" -> usar, no usier), luego la más usada
+            cands = [s.lower() for s in self.win.sugerir(w, 4)]
+            cands = [s for s in cands if " " not in s and distancia(w, s) <= 2]
+            if not cands:
+                return None
+            return min(cands, key=lambda s: (osa(sin_tildes(w), sin_tildes(s)),
+                                             -self.puntos(s, anterior)))
         letras = "abcdefghijklmnñopqrstuvwxyzáéíóúü"
         partes = [(w[:i], w[i:]) for i in range(len(w) + 1)]
         ediciones = ({a + b[1:] for a, b in partes if b}
@@ -609,12 +627,44 @@ class Motor:
             comp = self.completar(w, anterior, 1) if self.completar_con_espacio else []
             if comp and self.usuario.get(comp[0], 0) >= 2:
                 return comp[0]                    # una palabra tuya que empieza así
-            return separada
+            a, b = separada.split(" ", 1)
+            cerca = self.una_letra(w)             # "teclaro" -> teclado, no "te claro"
+            if cerca and cerca != b:              # ("aveces": "a veces", no "veces")
+                return cerca
+            if self.bigramas.get(a, {}).get(b.split()[0], 0) >= 2:
+                return separada                   # tú lo escribes así separado
+            partes = separada.split()
+            if (a in UNIDAS and self.frec.get(partes[1], 0) >= COMUN) or all(
+                    len(x) >= 2 and self.frec.get(x, 0) >= COMUN for x in partes):
+                return separada                   # "aveces" -> "a veces", "holacomo"
+            return None                           # "los to": mejor no tocarla
         if self.completar_con_espacio:
             comp = self.completar(w, anterior, 1)
-            if comp:
+            if comp and self.corriente(comp[0]):
                 return comp[0]
-        return self.correccion(w, anterior)
+        corr = self.correccion(w, anterior)
+        return corr if corr and self.corriente(corr, FREC_CORREGIR) else None
+
+    def corriente(self, w, minimo=None):
+        """¿Palabra que se puede poner sola con el espacio? Las rarísimas
+        ("etarras", "lantana", "aqueo") solo si las escribes tú a menudo."""
+        return (" " in w or self.frec.get(w, 0) >= (minimo or FREC_PONER)
+                or self.usuario.get(w, 0) >= 3 or w in self.protegidas)
+
+    def una_letra(self, w):
+        """La palabra corriente a una letra de distancia (puesta, quitada,
+        cambiada o dos al revés, sin contar tildes), la más usada."""
+        if not self.win:
+            return None
+        b = sin_tildes(w)
+        mejor = None
+        for s in self.win.sugerir(w, 5):
+            s = s.lower()
+            if " " in s or self.frec.get(s, 0) < FREC_PONER:
+                continue
+            if osa(b, sin_tildes(s)) <= 1 and (mejor is None or self.puntos(s) > self.puntos(mejor)):
+                mejor = s
+        return mejor
 
     def completar(self, prefijo, anterior=None, n=3):
         p = prefijo.lower()
