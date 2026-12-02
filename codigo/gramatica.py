@@ -21,6 +21,16 @@ import threading
 
 NOMINAL = {"NOUN", "ADJ", "NUM", "PROPN", "DET"}
 # determinante -> (forma con tilde, género, número) que debe tener lo que sigue
+# lo que suele ir detrás de "hay" (existir): solo entonces "ay" -> "hay"
+TRAS_HAY = {"un", "una", "unos", "unas", "algo", "alguien", "algún", "alguna", "algunos",
+            "algunas", "mucho", "mucha", "muchos", "muchas", "poco", "poca", "pocos", "pocas",
+            "más", "mas", "menos", "nada", "nadie", "ningún", "ninguna", "varios", "varias",
+            "tanto", "tanta", "tantos", "tantas", "otro", "otra", "otros", "otras", "dos",
+            "tres", "cuatro", "cinco", "demasiado", "demasiada", "demasiados", "demasiadas",
+            "bastante", "bastantes", "suficiente", "gente", "tiempo", "cosas", "problema",
+            "que", "qué", "en", "aquí", "aqui", "allí", "alli", "ahí", "ahi", "acá", "aca",
+            "luz", "agua", "comida", "clase", "clases", "partido", "cupo"}
+
 DETERMINANTES = {"el": ("él", "Masc", "Sing"), "tu": ("tú", None, "Sing"),
                  "mi": ("mí", None, "Sing"), "esta": ("está", "Fem", "Sing"),
                  "estas": ("estás", "Fem", "Plur")}
@@ -220,10 +230,12 @@ class Gramatica:
             sw = sig.text.lower() if sig not in (None, FIN) else None
 
             if w == "ay" and sig is not None and sig is not FIN:
-                # "¡Ay, qué dolor!" (queja) / "que hay en la mesa" (existir)
+                # "¡Ay, qué dolor!", "jaja ay sí" (queja) / "que hay en la mesa" (existir)
                 queja = inicio and (sw in ("no", "dios", "mi", "caramba", "perdón", "perdon")
                                     or sw in ("que", "qué") and not inf(siguiente(i + 1)))
-                if not queja:
+                existe = (sw in TRAS_HAY or (sw or "").isdigit()
+                          or sw in ("que", "qué") and inf(siguiente(i + 1)))
+                if existe and not queja:
                     cambios[i] = "hay"
             elif w == "hay" and prev is not None:
                 # "está hay", "por hay" -> "ahí" (lugar)
