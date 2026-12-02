@@ -1,21 +1,29 @@
 {
-  "version": "1.16",
-  "commit": "d467ff9e8dac1b2f2ed362b5eeaf8c39e4b972b8",
+  "version": "1.17",
+  "commit": "f40abfdf05c7a1cfde3413debb52c3b0faeb41c5",
   "archivos": {
     "teclado.py": "fa51e5bce20b3d2a5c1b98ff4657f22d29c651d5a55f83ccc6d8e85abeff315b",
-    "motor.py": "39f763e9a3bc581d33999673c4721522a1986fc89f04c98add46b466ae1ae1b3",
+    "motor.py": "7755a5d8cb8a0a10df418921cb1e6a440599df01d7b6d08e7b26eedf0a71d7db",
     "controlador.py": "7d7823c49d2c2f476fe99c0ad5a542d2d4dab4ac74b046805ecc3b5393b9c101",
     "gramatica.py": "c093f7229037536f4ab79699d89790b84cf0b2eee75ea625301becf2d8edd401",
     "uia.py": "51dbe875092d2a26a73d420aa4d9076569d13add18e5d936890bf18fa5974bbe",
     "ortografia_windows.py": "e739a70e910cfbfc0d02dfbd37b32511da9b3fe175304466da4299a6b6639acc",
     "actualizador.py": "eadf148e043502a22cda161113f3f164e6035b54abfdc3d4c3dc1245471511a3",
-    "version.py": "27ecd8a54b0140ac4e73df9a7fe9c5254406f2c3279b7d3ae1544dfad455ae9e",
+    "version.py": "e8c10a176be0c472717caca5ccf09dfe6404c57b6c6fcaa397ad5f8e00e13839",
     "emojis_datos.py": "bcaade2fd80c117aa69f7387cf7807c5e9639ef30d8ee335f080d7a43701fb34",
     "ingles_datos.py": "a64fd6b3ea7185d525391f149a5b129eec40e13b05884fe714415b5bf395ecba",
     "nombres_datos.py": "46d46037cb3e85dff5841bc6983e11f7da5fa705d2e24382e36da2b1b1a4498b"
   },
   "min_programa": "1.0",
   "historial": [
+    {
+      "version": "1.17",
+      "cambios": [
+        "Barra 4 veces m\u00e1s r\u00e1pida",
+        "'aldo' -> 'lado'",
+        "'ana' -> 'Ana' (no 'a\u00f1a')"
+      ]
+    },
     {
       "version": "1.16",
       "cambios": [
