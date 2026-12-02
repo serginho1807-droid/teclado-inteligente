@@ -2,6 +2,7 @@
 No depende de Windows, así se puede probar solo (pruebas.py)."""
 import bisect
 import functools
+import heapq
 import json
 import math
 import os
@@ -179,6 +180,7 @@ class Motor:
         self.completar_con_espacio = True
         # Índice para completar sin importar las tildes: (base, palabra)
         self.indice = sorted((sin_tildes(w), w) for w in self.frec)
+        self._rangos = {}
         # Variantes con tilde de cada palabra: "mas" -> ["más"], "cancion" -> ["canción"]
         self.con_tilde = {}
         self.tilde_raras = {}     # menos usadas: "camaleon" -> "camaleón" (se comprueba al usarla)
@@ -564,10 +566,17 @@ class Motor:
             nombre = self.nombre_propio(w) if palabra.islower() else None
             if nombre and nombre.lower() != w and sin_tildes(nombre.lower()) == w:
                 return nombre
-            return self._forma(self.por_base.get(w) or self.tilde_raras[w])
+            tilde = self.por_base.get(w) or self.tilde_raras[w]
+            if nombre and nombre.lower() == w and self.frec.get(tilde, 0) < FREC_CORREGIR:
+                return nombre                     # "ana" -> "Ana" (no la rarísima "aña")
+            return self._forma(tilde)
         if palabra.islower():                     # nombres propios con mayúscula
             nombre = self.nombre_propio(w)
             if nombre:
+                # "aldo" -> "lado": letras al revés de una palabra muy corriente,
+                # salvo que ese nombre lo escribas tú con mayúscula
+                if self.propios.get(w, {}).get("veces", 0) < 2 and self.errata_de(w):
+                    return self.errata_de(w)
                 return nombre
         en_ctx = self.contexto_ingles(anterior)
         if en_ctx:
@@ -666,30 +675,59 @@ class Motor:
                 mejor = s
         return mejor
 
+    def _por_frec(self, bp):
+        """Palabras del diccionario que empiezan por bp, de más a menos usada."""
+        r = self._rangos.get(bp)
+        if r is None:
+            i = bisect.bisect_left(self.indice, (bp, ""))
+            j = bisect.bisect_left(self.indice, (bp + "￿", ""))
+            r = [w for _, w in self.indice[i:j]]
+            r.sort(key=lambda w: -self.frec[w])       # estable: empates por orden alfabético
+            if len(self._rangos) > 4000:
+                self._rangos.clear()
+            self._rangos[bp] = r
+        return r
+
     def completar(self, prefijo, anterior=None, n=3):
         p = prefijo.lower()
         bp = sin_tildes(p)
         con_tilde = bp != p
-        puntuadas = {}
-        i = bisect.bisect_left(self.indice, (bp, ""))
-        j = bisect.bisect_left(self.indice, (bp + "￿", ""))
-        for base, w in self.indice[i:j]:
+
+        def vale(w):
             if len(w) <= len(p) or (con_tilde and not w.startswith(p)):
-                continue
-            if self.falta_tilde(w) and w not in self.protegidas:
-                continue                      # no proponer "tambien" si existe "también"
-            puntuadas[w] = self.puntos(w, anterior)
+                return False
+            # no proponer "tambien" si existe "también"
+            return not (self.falta_tilde(w) and w not in self.protegidas)
+
+        # Solo se puntúan a mano las palabras con algo más que su frecuencia
+        # (tuyas o del contexto); el resto ya viene ordenado por frecuencia.
+        # Antes se puntuaban miles de palabras en cada letra (barra lenta).
+        especiales = {}
+        ant = anterior.split() if anterior else []
+        claves = [w for w, v in self.usuario.items() if v > 0]
+        if ant:
+            claves += list(self.bigramas.get(ant[-1], {}))
+            if len(ant) >= 2:
+                claves += list(self.trigramas.get(" ".join(ant[-2:]), {}))
+        for w in claves:
+            if (w not in especiales and w in self.frec
+                    and sin_tildes(w).startswith(bp) and vale(w)):
+                especiales[w] = self.puntos(w, anterior)
         for w, veces in self.usuario.items():
             # primero lo barato (¿empieza así?), y solo entonces preguntar a Windows
-            if (veces >= 2 and len(w) > len(p) and w not in puntuadas
+            if (veces >= 2 and len(w) > len(p) and w not in especiales
+                    and not (w in self.frec and vale(w))
                     and (w.startswith(p) if con_tilde else sin_tildes(w).startswith(bp))
                     and (w in self.protegidas or (self.win and self.win.correcta(w))
                          # palabra tuya que Windows no tiene ("wallpanel"), sin faltas
                          or (veces >= 3 and not self.es_errata(w)
                              and not self.falta_ortografia(w)))):
-                puntuadas[w] = self.puntos(w, anterior)
+                especiales[w] = self.puntos(w, anterior)
+        lista = sorted(especiales.items(), key=lambda x: -x[1])
+        resto = ((w, math.log1p(self.frec[w])) for w in self._por_frec(bp)
+                 if w not in especiales and vale(w))
         res = []
-        for w in sorted(puntuadas, key=puntuadas.get, reverse=True):
+        for w, _ in heapq.merge(lista, resto, key=lambda x: -x[1]):
             if self.win and sin_tildes(w) != w and not self.win.correcta(w):
                 continue                      # tilde mal puesta: "tambíen"
             if (self.win and self.frec.get(w, 0) < COUN_ERRATA and w not in self.protegidas
