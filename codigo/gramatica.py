@@ -133,6 +133,8 @@ class Gramatica:
                 tilde, genero, numero = DETERMINANTES[w]
                 if sig is not FIN and sig.text.lower() in NO_DECIDE:
                     continue
+                if sig is not FIN and not sig.text[0].isalpha():
+                    continue                        # "el 13% de", "el 5 de mayo": artículo
                 fin = sig is FIN
                 ya_verbo = not fin and (i + 1) in verbo
                 if not fin and cambios.get(i + 1) in ("ahí", "a ver"):
