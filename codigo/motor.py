@@ -107,6 +107,35 @@ DIGITO_CERCA = {"1": "qa", "2": "wqs", "3": "ewd", "4": "rea", "5": "tr", "6": "
 PALABRA_RE =re.compile(r"[^\W\d_]+", re.UNICODE)
 
 
+# Teclas vecinas (teclado español): "lod" -> "los" (la d está junto a la s)
+_FILAS = ("qwertyuiop", "asdfghjklñ", "zxcvbnm")
+VECINAS = {}
+for _f, _fila in enumerate(_FILAS):
+    for _i, _c in enumerate(_fila):
+        VECINAS[_c] = set(_fila[max(0, _i - 1):_i + 2]) - {_c}
+        for _otra, _d in ((_f - 1, (0, 1)), (_f + 1, (-1, 0))):
+            if 0 <= _otra < 3:
+                VECINAS[_c] |= {_FILAS[_otra][_i + k] for k in _d
+                                if 0 <= _i + k < len(_FILAS[_otra])}
+MUY_COMUN = 1000000        # "para", "los", "por", "como"...
+
+# Esdrújulas que sin tilde también existen, pero como verbo: "número/numero",
+# "página/pagina", "público/publico". Detrás de preposición o determinante
+# no puede ir ese verbo, así que llevan tilde.
+ESDRUJULA_RE = re.compile(r"[áéíóú][^aeiouáéíóú]+[aeiou]+[^aeiouáéíóú]+[aeiou]+[ns]?$")
+PREP_TILDE = {"a", "de", "en", "con", "por", "sin", "desde", "hasta", "sobre", "para", "entre"}
+DET_MASC = {"el", "un", "este", "ese", "aquel", "del", "al", "otro", "algún", "ningún", "mucho",
+            "unos", "estos", "esos", "otros", "muchos", "primer", "nuevo", "mismo", "nuestro"}
+DET_FEM = {"una", "esta", "esa", "aquella", "otra", "alguna", "ninguna", "mucha", "unas",
+           "estas", "esas", "otras", "muchas", "nueva", "misma", "nuestra"}
+DET_AMBOS = {"mi", "su", "mis", "tus", "sus", "cada"}
+ARTICULOS_O_PRONOMBRE = {"la", "los", "las", "lo"}     # "la practica": puede ser verbo
+VERBO_RARO = {"página", "páginas", "número", "números", "máquina", "máquinas", "último",
+              "última", "últimos", "últimas", "artículo", "artículos", "lámpara", "lámparas",
+              "título", "títulos", "médico", "médicos", "gráfica", "gráficas"}
+# Verbo con pronombre pegado: "descargalos" -> "descárgalos"
+ENCLITICO_RE = re.compile(r"[a-zñ]{3,}(?:me|te|se|lo|la|los|las|le|les|nos)$")
+
 _DATOS = {}
 
 
@@ -216,6 +245,7 @@ class Motor:
         self._indice_en = None
         self.protegidas = set()  # palabras que el usuario no quiere que se corrijan
         self._erratas = {}
+        self._encliticos, self._muy_comunes = {}, None
         # aprendido al momento de lo que tú arreglas a mano:
         self.errores = {}        # "tinda" (o "anterior esta") -> {"a": "tienda", "n": veces}
         self.elegidas = {}       # "anterior|pre" o "|pre" -> {palabra elegida: veces}
@@ -295,7 +325,65 @@ class Motor:
         rara = self.tilde_raras.get(w)
         if rara and self.win and self.win.correcta(rara):
             return not self.win.correcta(w)
-        return False
+        return bool(self.tilde_enclitico(w))
+
+    def tilde_enclitico(self, w):
+        """"descargalos" -> "descárgalos": verbo con pronombre pegado que solo
+        existe con tilde y no está en el diccionario de frecuencias."""
+        if not self.win or len(w) < 6 or not ENCLITICO_RE.match(w):
+            return None
+        if w not in self._encliticos:
+            r = None
+            if not self.win.correcta(w) and self.frec.get(w, 0) < RARA and self.frec_ingles(w) < 500:
+                validas = [c for i, ch in enumerate(w) if ch in "aeiou"
+                           for c in [w[:i] + TILDES[ch] + w[i + 1:]] if self.win.correcta(c)]
+                r = validas[0] if len(validas) == 1 else None
+            if len(self._encliticos) > 20000:
+                self._encliticos.clear()
+            self._encliticos[w] = r
+        return self._encliticos[w]
+
+    def tilde_esdrujula(self, w, anterior):
+        """"este numero" -> "número", "de la pagina" -> "página", "por ultimo" ->
+        "último". "él la practica", "yo publico" se quedan: ahí sí es verbo."""
+        v = self.por_base.get(w)
+        if (not v or v == w or not anterior or w in self.protegidas
+                or not ESDRUJULA_RE.search(v) or self.frec[v] < 3 * self.frec.get(w, 0)):
+            return None
+        ant = anterior.lower().split()
+        a, previa = ant[-1], (ant[-2] if len(ant) > 1 else "")
+        fem, masc = v.rstrip("s").endswith("a"), v.rstrip("s").endswith("o")
+        if (a in PREP_TILDE or a in DET_AMBOS or (a in DET_MASC and not fem)
+                or (a in DET_FEM and not masc)
+                or (a in ARTICULOS_O_PRONOMBRE and (previa in PREP_TILDE or v in VERBO_RARO))):
+            return v
+        return None
+
+    def dedo_comun(self, w, puesta):
+        """Si lo que se iba a poner es poco usado y hay una palabra comunísima a un
+        solo error de dedo, esa: "lod" -> los (no lodo), "pra" -> para (no par)."""
+        if (not 3 <= len(w) <= 5 or not w.isalpha() or self.frec.get(puesta, 0) >= 150000
+                or self.usuario.get(puesta, 0) >= 2):
+            return None
+        completa = sin_tildes(puesta).startswith(sin_tildes(w))
+        if completa and len(w) > 3:
+            return None                           # "parq" -> parque
+        if self._muy_comunes is None:
+            self._muy_comunes = [x for x, f in self.frec.items() if f >= MUY_COMUN and len(x) >= 3]
+        b, mejor = sin_tildes(w), None
+        for x in self._muy_comunes:
+            s = sin_tildes(x)
+            if abs(len(s) - len(b)) > 1 or osa(b, s) != 1 or self.frec[x] < 30 * self.frec.get(puesta, 0):
+                continue
+            if len(s) == len(b):
+                dif = [(p, q) for p, q in zip(b, s) if p != q]
+                if len(dif) == 1 and dif[0][1] not in VECINAS.get(dif[0][0], ()):
+                    continue                      # letras lejanas: no es el dedo
+            elif len(s) < len(b) and completa:
+                continue
+            if mejor is None or self.frec[x] > self.frec[mejor]:
+                mejor = x
+        return mejor
 
     def es_errata(self, w):
         return bool(self.errata_de(w))
@@ -359,7 +447,14 @@ class Motor:
             if e and e["n"] >= self.VECES_APRENDER:
                 return e["a"]
         e = self.errores.get(w)
-        return e["a"] if e and e["n"] >= self.VECES_APRENDER else None
+        if not e or e["n"] < self.VECES_APRENDER:
+            return None
+        # "esta" y "está" existen las dos: cambiarla siempre rompería "en esta casa".
+        # Sin la palabra anterior no se decide; de eso se encarga la gramática.
+        if sin_tildes(e["a"]) == sin_tildes(w) and not self.falta_ortografia(w) and (
+                self.win.correcta(w) if self.win else w in self.frec):
+            return None
+        return e["a"]
 
     def registrar_eleccion(self, escrito, palabra, anterior=None):
         """Elegiste `palabra` en la barra tras escribir `escrito`: a la segunda
@@ -553,6 +648,9 @@ class Motor:
         if w in ("mama", "papa", "mamas") and anterior and anterior.split()[-1].lower() in (
                 "mi", "tu", "su", "mis", "tus", "sus", "nuestra", "nuestro", "vuestra", "vuestro"):
             return {"mama": "mamá", "papa": "papá", "mamas": "mamás"}[w]   # "papas": comida
+        esdrujula = self.tilde_esdrujula(w, anterior)
+        if esdrujula:
+            return esdrujula
         aprendido = self.error_aprendido(w, anterior)    # lo arreglaste tú antes
         if aprendido:
             return self._forma(aprendido)
@@ -566,7 +664,7 @@ class Motor:
             nombre = self.nombre_propio(w) if palabra.islower() else None
             if nombre and nombre.lower() != w and sin_tildes(nombre.lower()) == w:
                 return nombre
-            tilde = self.por_base.get(w) or self.tilde_raras[w]
+            tilde = self.por_base.get(w) or self.tilde_raras.get(w) or self.tilde_enclitico(w)
             if nombre and nombre.lower() == w and self.frec.get(tilde, 0) < FREC_CORREGIR:
                 return nombre                     # "ana" -> "Ana" (no la rarísima "aña")
             return self._forma(tilde)
@@ -622,7 +720,7 @@ class Motor:
             return arreglo
         errata = self.errata_de(w)                # dos letras al revés: "queiro"
         if errata:
-            return errata
+            return self.dedo_comun(w, errata) or errata
         # anglicismos de uso diario ("reels", "streamer", "gamer") y plurales de
         # palabras que existen ("tiktoks"): no "corregirlos" a otra cosa
         if self.frec_ingles(w) >= 500:
@@ -633,6 +731,9 @@ class Motor:
             return None                           # plural a la inglesa: "tiktok" + s
         separada = self.separar(w, anterior)
         if separada:
+            trozos = separada.split()             # "lapagina" -> "la página"
+            separada = " ".join([trozos[0]] + [self.tilde_esdrujula(y, x) or y
+                                               for x, y in zip(trozos, trozos[1:])])
             comp = self.completar(w, anterior, 1) if self.completar_con_espacio else []
             if comp and self.usuario.get(comp[0], 0) >= 2:
                 return comp[0]                    # una palabra tuya que empieza así
@@ -650,9 +751,11 @@ class Motor:
         if self.completar_con_espacio:
             comp = self.completar(w, anterior, 1)
             if comp and self.corriente(comp[0]):
-                return comp[0]
+                return self.dedo_comun(w, comp[0]) or comp[0]
         corr = self.correccion(w, anterior)
-        return corr if corr and self.corriente(corr, FREC_CORREGIR) else None
+        if corr and self.corriente(corr, FREC_CORREGIR):
+            return self.dedo_comun(w, corr) or corr
+        return None
 
     def corriente(self, w, minimo=None):
         """¿Palabra que se puede poner sola con el espacio? Las rarísimas
