@@ -1,21 +1,30 @@
 {
-  "version": "1.17",
-  "commit": "f40abfdf05c7a1cfde3413debb52c3b0faeb41c5",
+  "version": "1.18",
+  "commit": "4b99fefb65e48dbbe829e30c6ff377233b08781f",
   "archivos": {
     "teclado.py": "fa51e5bce20b3d2a5c1b98ff4657f22d29c651d5a55f83ccc6d8e85abeff315b",
-    "motor.py": "7755a5d8cb8a0a10df418921cb1e6a440599df01d7b6d08e7b26eedf0a71d7db",
+    "motor.py": "060ee6e67d09d8c67456c6e03a59d73a3e41e7689e0fb595880040b527fc7291",
     "controlador.py": "7d7823c49d2c2f476fe99c0ad5a542d2d4dab4ac74b046805ecc3b5393b9c101",
-    "gramatica.py": "c093f7229037536f4ab79699d89790b84cf0b2eee75ea625301becf2d8edd401",
+    "gramatica.py": "1c54b9eaeeb3488b57e1924de9df83cf90f1439e3af3e84c8a2b1ad360c325c1",
     "uia.py": "51dbe875092d2a26a73d420aa4d9076569d13add18e5d936890bf18fa5974bbe",
     "ortografia_windows.py": "e739a70e910cfbfc0d02dfbd37b32511da9b3fe175304466da4299a6b6639acc",
     "actualizador.py": "eadf148e043502a22cda161113f3f164e6035b54abfdc3d4c3dc1245471511a3",
-    "version.py": "e8c10a176be0c472717caca5ccf09dfe6404c57b6c6fcaa397ad5f8e00e13839",
+    "version.py": "308fc2c87ddabb0536ad7c6bfb400e86a7cbe2010a33dded24a2914e5601f895",
     "emojis_datos.py": "bcaade2fd80c117aa69f7387cf7807c5e9639ef30d8ee335f080d7a43701fb34",
     "ingles_datos.py": "a64fd6b3ea7185d525391f149a5b129eec40e13b05884fe714415b5bf395ecba",
     "nombres_datos.py": "46d46037cb3e85dff5841bc6983e11f7da5fa705d2e24382e36da2b1b1a4498b"
   },
   "min_programa": "1.0",
   "historial": [
+    {
+      "version": "1.18",
+      "cambios": [
+        "Pone la tilde en numero, pagina, ultimo, publico... segun el contexto",
+        "Ya no escribe '\u00e9l 13%' ni cambia siempre 'esta' por 'est\u00e1'",
+        "Descargalos -> desc\u00e1rgalos",
+        "Mejor con errores de dedo: pra -> para, lod -> los"
+      ]
+    },
     {
       "version": "1.17",
       "cambios": [
