@@ -448,7 +448,7 @@ class Motor:
                 return e["a"]
         e = self.errores.get(w)
         if not e or e["n"] < self.VECES_APRENDER:
-            return None
+            return "que" if w == "qe" and w not in self.protegidas else None
         # "esta" y "está" existen las dos: cambiarla siempre rompería "en esta casa".
         # Sin la palabra anterior no se decide; de eso se encarga la gramática.
         if sin_tildes(e["a"]) == sin_tildes(w) and not self.falta_ortografia(w) and (
@@ -718,6 +718,11 @@ class Motor:
         arreglo = self.arreglo_p(w)               # la p junto a la tilde: "intentpe"
         if arreglo:
             return arreglo
+        for mal, bien in (("iedn", "iendo"), ("adn", "ando")):
+            if len(w) >= 6 and w.endswith(mal):   # "funcionadn" -> "funcionando"
+                cand = w[:-len(mal)] + bien
+                if self.frec.get(cand, 0) >= FREC_CORREGIR and self.conocida(cand):
+                    return cand
         errata = self.errata_de(w)                # dos letras al revés: "queiro"
         if errata:
             return self.dedo_comun(w, errata) or errata
@@ -751,6 +756,11 @@ class Motor:
         if self.completar_con_espacio:
             comp = self.completar(w, anterior, 1)
             if comp and self.corriente(comp[0]):
+                # solo faltaba la última letra: "proveedo" -> proveedor, no proveedores
+                for corta in self.completar(w, anterior, 5)[1:]:
+                    if (len(corta) == len(w) + 1 and comp[0] in (corta + "s", corta + "es")
+                            and self.corriente(corta)):
+                        return corta
                 return self.dedo_comun(w, comp[0]) or comp[0]
         corr = self.correccion(w, anterior)
         if corr and self.corriente(corr, FREC_CORREGIR):
