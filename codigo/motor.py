@@ -448,7 +448,8 @@ class Motor:
                 return e["a"]
         e = self.errores.get(w)
         if not e or e["n"] < self.VECES_APRENDER:
-            return "que" if w == "qe" and w not in self.protegidas else None
+            # (no hay regla general para palabras que existen: "perno" no es "pero")
+            return {"qe": "que", "quero": "quiero"}.get(w) if w not in self.protegidas else None
         # "esta" y "está" existen las dos: cambiarla siempre rompería "en esta casa".
         # Sin la palabra anterior no se decide; de eso se encarga la gramática.
         if sin_tildes(e["a"]) == sin_tildes(w) and not self.falta_ortografia(w) and (
@@ -763,9 +764,52 @@ class Motor:
                         return corta
                 return self.dedo_comun(w, comp[0]) or comp[0]
         corr = self.correccion(w, anterior)
+        cerca = corr and osa(sin_tildes(w), sin_tildes(corr)) <= 1
+        if corr and cerca and self.corriente(corr, FREC_CORREGIR):
+            return self.dedo_comun(w, corr) or corr
+        # "palabaa" -> palabra: Windows no la propone (nombres con mayúscula: no)
+        dedo = self.un_dedo(w, anterior) if palabra[1:].islower() and (
+            palabra.islower() or not anterior) else None
+        if dedo:
+            return dedo
         if corr and self.corriente(corr, FREC_CORREGIR):
             return self.dedo_comun(w, corr) or corr
+        if corr and cerca and len(w) >= 7 and not w.startswith(corr):
+            dif = [q in VECINAS.get(p, ()) for p, q in zip(sin_tildes(w), sin_tildes(corr)) if p != q]
+            if len(w) != len(corr) or len(dif) == 2 or all(dif):
+                return corr                       # larga y casi igual: "discpensador"
         return None
+
+    def un_dedo(self, w, anterior=None):
+        """La palabra corriente (o tuya) a un solo error de dedo, sin depender de
+        las sugerencias de Windows: "palabaa" -> palabra, "cvotizador" -> cotizador."""
+        if len(w) < 5 or not w.isalpha() or self.usuario.get(w, 0) >= 3 or re.fullmatch("[jaeiuhs]+", w):
+            return None                           # (tuya, o una risa)
+        b, letras = sin_tildes(w), "abcdefghijklmnopqrstuvwxyz"
+        ed = set()
+        for i in range(len(b) + 1):
+            x, y = b[:i], b[i:]
+            if y:
+                ed.add(x + y[1:])
+                # solo la tecla de al lado o una falta típica (b/v, g/j, s/c/z)
+                ed.update(x + l + y[1:] for l in letras
+                          if l in VECINAS.get(y[0], ()) or x[-1:] == y[0] or y[1:2] == y[0])
+            if len(y) > 1:
+                ed.add(x + y[1] + y[0] + y[2:])
+            ed.update(x + l + y for l in letras)
+        ed.discard(b)
+        for i, ch in enumerate(b):                # suenan igual: "escoje", "bavetas"
+            for l in {"b": "v", "v": "b", "g": "j", "j": "g", "s": "cz", "c": "s", "z": "s"}.get(ch, ""):
+                v = b[:i] + l + b[i + 1:]
+                if self.usuario.get(v, 0) >= 2 or (self.frec.get(v, 0) >= FREC_CORREGIR
+                                                   and self.conocida(v)):
+                    return v
+        cands = {v for e in ed for v in (e, self.por_base.get(e)) if v
+                 and w not in (v + "s", v + "es")     # plural tuyo: "reengrueses"
+                 and (self.frec.get(v, 0) >= FREC_CORREGIR and self.conocida(v)
+                      or self.usuario.get(v, 0) >= 3)
+                 and not self.falta_ortografia(v) and not self.es_errata(v)}
+        return max(cands, key=lambda v: self.puntos(v, anterior)) if cands else None
 
     def corriente(self, w, minimo=None):
         """¿Palabra que se puede poner sola con el espacio? Las rarísimas
