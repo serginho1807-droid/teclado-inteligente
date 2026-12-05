@@ -39,6 +39,13 @@ NO_DECIDE = {"que", "de", "cual", "cuál", "del"}
 ANTES_DE_TE_SUSTANTIVO = {"un", "el", "del", "al", "mi", "tu", "su", "este", "ese",
                           "buen", "otro", "ningún", "algún", "rico", "tu", "mi"}
 CLITICOS = {"me", "te", "le", "les", "nos", "os", "se"}
+PRONOMBRES = CLITICOS | {"lo", "la", "los", "las", "esto", "eso", "aquello", "este", "ese",
+                         "esta", "esa", "estos", "esos", "estas", "esas", "todo", "toda",
+                         "todos", "todas", "nada", "algo", "alguien", "nadie", "yo", "tú",
+                         "tu", "él", "ella", "ellos", "ellas", "usted", "ustedes", "ud",
+                         "nosotros", "nosotras", "vosotros", "uno", "una", "que", "qué",
+                         "quien", "quién", "cual", "cuál", "mismo", "misma", "solo", "sola",
+                         "cada", "otro", "otra", "ninguno", "ninguna", "alguno", "alguna"}
 ANTES_DE_SE = {"no", "ya", "lo", "tampoco", "ni", "bien", "yo"}
 ANTES_DE_SI = {"que", "eso", "claro", "pues", "creo", "dijo", "dije", "porque",
                "esto", "ahora", "también", "tambien", "a", "para", "de", "entre", "por"}
@@ -146,6 +153,16 @@ class Gramatica:
                     or set(sig.morph.get("PronType")) & {"Art", "Dem", "Prs"}))
                 es_det = (not fin and not ya_verbo and not otro_det
                           and sig.pos_ in NOMINAL and concuerda(genero, numero, sig))
+                if (not fin and not ya_verbo and w in ("el", "mi", "tu")
+                        and sig.text.islower() and sig.text.isalpha()):
+                    sw_ = sig.text.lower()
+                    # "el agua", "el arma": femeninos con a tónica llevan "el"
+                    if w == "el" and sig.pos_ == "NOUN" and sw_.startswith(("a", "á", "ha", "há")):
+                        es_det = True
+                    # "mi pc", "tu celu": palabra que el analizador no conoce y
+                    # etiqueta como pronombre/X; tras "mí" solo van pronombres de verdad
+                    elif sig.pos_ in ("PRON", "X") and sw_ not in PRONOMBRES:
+                        es_det = True
                 if (w in ("esta", "estas") and es_det and i > 0
                         and (toks[i - 1].pos_ in ("NOUN", "PROPN")
                              or "Prs" in toks[i - 1].morph.get("PronType")
