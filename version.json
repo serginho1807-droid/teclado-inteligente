@@ -1,21 +1,27 @@
 {
-  "version": "1.20",
-  "commit": "d6e4a698f6a51b57a273fde96021096a33d55153",
+  "version": "1.21",
+  "commit": "79fcc908b420a326427d6b9fac900de2b1e8517a",
   "archivos": {
     "teclado.py": "fa51e5bce20b3d2a5c1b98ff4657f22d29c651d5a55f83ccc6d8e85abeff315b",
     "motor.py": "0b740c0e44e344b6009600f3ee9f0a6248c79347ded7fd29361003b6242044d9",
     "controlador.py": "7d7823c49d2c2f476fe99c0ad5a542d2d4dab4ac74b046805ecc3b5393b9c101",
-    "gramatica.py": "1c54b9eaeeb3488b57e1924de9df83cf90f1439e3af3e84c8a2b1ad360c325c1",
+    "gramatica.py": "88213dd696844073808be126a7f88729507ce2b8b4ce97dcd68b0c078392f220",
     "uia.py": "51dbe875092d2a26a73d420aa4d9076569d13add18e5d936890bf18fa5974bbe",
     "ortografia_windows.py": "e739a70e910cfbfc0d02dfbd37b32511da9b3fe175304466da4299a6b6639acc",
     "actualizador.py": "eadf148e043502a22cda161113f3f164e6035b54abfdc3d4c3dc1245471511a3",
-    "version.py": "d3dfbb6e71e93a4ac136bb14358fd7faf79a85b62637a1143bb21158a36f11a2",
+    "version.py": "3049dad9fdccab001b319c935d80aef1784718fc40b2574624db479fb4d4c178",
     "emojis_datos.py": "bcaade2fd80c117aa69f7387cf7807c5e9639ef30d8ee335f080d7a43701fb34",
     "ingles_datos.py": "a64fd6b3ea7185d525391f149a5b129eec40e13b05884fe714415b5bf395ecba",
     "nombres_datos.py": "46d46037cb3e85dff5841bc6983e11f7da5fa705d2e24382e36da2b1b1a4498b"
   },
   "min_programa": "1.0",
   "historial": [
+    {
+      "version": "1.21",
+      "cambios": [
+        "Gram\u00e1tica: ya no pone tilde en 'el agua'/'el arma' ni en 'mi pc'"
+      ]
+    },
     {
       "version": "1.20",
       "cambios": [
