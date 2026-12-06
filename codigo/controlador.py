@@ -384,8 +384,12 @@ class Controlador:
         with self.lock:
             auto = getattr(self, "espacio_auto", None)
             self.espacio_auto = None
+            if sep == " " and self.cur > 0 and self.texto[self.cur - 1] in "(¿¡":
+                self.salida.reemplazar(1, "")      # "( era" -> "(era": sin espacio tras abrir
+                self.al_cambiar()
+                return
             if (sep in SIGNOS_PEGADOS and self.cur > 0 and self.texto[self.cur - 1] == " "
-                    and (auto == self.cur or (sep in "?!,." and self.cur > 1
+                    and (auto == self.cur or (sep in "?!,.)" and self.cur > 1
                                               and self.texto[self.cur - 2].isalpha()))):
                 # elegiste una palabra (el teclado puso el espacio) y ahora un signo:
                 # "hola ," -> "hola," como en el móvil
@@ -576,6 +580,9 @@ class Controlador:
             o1 = cp[2]                               # lo que escribiste de verdad
         o2 = w2
         l1, l2 = o1.lower(), o2.lower()
+        solo_tilde = lambda o, f: o.lower() != f.lower() and sin_tildes(o.lower()) == sin_tildes(f.lower())
+        if solo_tilde(o2, final) or solo_tilde(o1, actual1):
+            return False                             # "y asi" -> "y así", no "ya si"
         if self.m.conocida(l1) and self.m.conocida(l2):
             return False                             # las dos existen: no tocar
         opciones = []
