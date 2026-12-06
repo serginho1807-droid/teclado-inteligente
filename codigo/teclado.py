@@ -42,7 +42,7 @@ CONFIG_BASE = {
     "autocorregir": True,
     "completar_con_espacio": True,
     "teclas_F": True,
-    "emojis": True,               # emoji al lado de las palabras (como el iPhone)
+    "emojis": False,              # emoji al lado de las palabras (como el iPhone)
     "actualizaciones": "preguntar",   # "preguntar", "automatico" o "nunca"
     "posicion_barra": None,
     "opacidad": 0.6,           # 1 = sólida, 0.4 = muy transparente
