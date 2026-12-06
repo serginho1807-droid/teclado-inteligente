@@ -666,6 +666,8 @@ class Motor:
             if nombre and nombre.lower() != w and sin_tildes(nombre.lower()) == w:
                 return nombre
             tilde = self.por_base.get(w) or self.tilde_raras.get(w) or self.tilde_enclitico(w)
+            if w in self.con_tilde and self.dudosa(w, tilde, self.con_tilde[w], True):
+                return None                       # "envio": envío o envió, que elijas tú
             if nombre and nombre.lower() == w and self.frec.get(tilde, 0) < FREC_CORREGIR:
                 return nombre                     # "ana" -> "Ana" (no la rarísima "aña")
             return self._forma(tilde)
@@ -712,6 +714,8 @@ class Motor:
             return None
         b = sin_tildes(w)
         if b in self.por_base:                    # solo faltaba la tilde: "rapido" -> "rápido"
+            if self.dudosa(w, self.por_base[b], self.con_tilde[b], True):
+                return None                       # "envio": envío o envió, que elijas tú
             return self.por_base[b]
         rara = self.tilde_raras.get(b)            # menos usada: "camaleon" -> "camaleón"
         if rara and b == w and self.win and self.win.correcta(rara):
@@ -746,6 +750,8 @@ class Motor:
             a, b = separada.split(" ", 1)
             cerca = self.una_letra(w)             # "teclaro" -> teclado, no "te claro"
             if cerca and cerca != b:              # ("aveces": "a veces", no "veces")
+                if self.win and self.dudosa(w, cerca, self.win.sugerir(w)[:6]):
+                    return None                   # "quieroe": quiero o quiere
                 return cerca
             if self.bigramas.get(a, {}).get(b.split()[0], 0) >= 2:
                 return separada                   # tú lo escribes así separado
@@ -762,8 +768,18 @@ class Motor:
                     if (len(corta) == len(w) + 1 and comp[0] in (corta + "s", corta + "es")
                             and self.corriente(corta)):
                         return corta
+                if len(comp[0]) - len(w) >= 3 and self.dudosa(None, comp[0], self.completar(w, anterior, 4)):
+                    return None                   # "encu": encuentra o encuentro
                 return self.dedo_comun(w, comp[0]) or comp[0]
+        sugeridas = self.win.sugerir(w)[:6] if self.win else []
+        # solo faltaba la última letra: "progresio" -> progresión (no "progreso")
+        una_mas = [x for x in sugeridas if " " not in x and len(x) == len(w) + 1
+                   and sin_tildes(x).startswith(b) and self.corriente(x, FREC_CORREGIR)]
+        if len(una_mas) == 1:
+            return una_mas[0]
         corr = self.correccion(w, anterior)
+        if corr and self.dudosa(w, corr, sugeridas):
+            return None                           # "necesits": necesita o necesite
         cerca = corr and osa(sin_tildes(w), sin_tildes(corr)) <= 1
         if corr and cerca and self.corriente(corr, FREC_CORREGIR):
             return self.dedo_comun(w, corr) or corr
@@ -779,6 +795,24 @@ class Motor:
             if len(w) != len(corr) or len(dif) == 2 or all(dif):
                 return corr                       # larga y casi igual: "discpensador"
         return None
+
+    def dudosa(self, w, elegida, otras, tildes=False):
+        """¿Hay otra palabra igual de probable que solo cambia la tilde o la última
+        letra ("necesita"/"necesite", "quiero"/"quiere", "envió"/"envío")? Entonces
+        mejor no cambiar nada y dejar las dos en la barra. w=None: sin mirar distancia."""
+        peso = lambda x: self.frec.get(x, 0) + 200 * self.usuario.get(x, 0)
+        e, pe = sin_tildes(elegida), peso(elegida)
+        for alt in otras or ():
+            if alt == elegida or not alt.isalpha():
+                continue
+            a = sin_tildes(alt)
+            if not ((tildes and a == e) or (a != e and len(a) == len(e) >= 4 and a[:-1] == e[:-1])):
+                continue
+            if w and osa(sin_tildes(w), a) > osa(sin_tildes(w), e):
+                continue
+            if peso(alt) * 15 >= pe and peso(alt) >= FREC_CORREGIR:
+                return True
+        return False
 
     def un_dedo(self, w, anterior=None):
         """La palabra corriente (o tuya) a un solo error de dedo, sin depender de
@@ -992,6 +1026,8 @@ class Motor:
                 res[i] = INTERROGATIVOS[res[i]]
                 if i + 1 < len(res) and res[i + 1] in VERBO_TILDE:
                     res[i + 1] = VERBO_TILDE[res[i + 1]]
+        elif len(res) > 1 and res[-1] in INTERROGATIVOS:
+            res[-1] = INTERROGATIVOS[res[-1]]             # "no sabe cuanto?" -> cuánto
         return res
 
     @staticmethod
