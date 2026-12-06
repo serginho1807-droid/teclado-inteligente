@@ -384,8 +384,9 @@ class Controlador:
         with self.lock:
             auto = getattr(self, "espacio_auto", None)
             self.espacio_auto = None
-            if (sep in SIGNOS_PEGADOS and auto == self.cur and self.cur > 0
-                    and self.texto[self.cur - 1] == " "):
+            if (sep in SIGNOS_PEGADOS and self.cur > 0 and self.texto[self.cur - 1] == " "
+                    and (auto == self.cur or (sep in "?!,." and self.cur > 1
+                                              and self.texto[self.cur - 2].isalpha()))):
                 # elegiste una palabra (el teclado puso el espacio) y ahora un signo:
                 # "hola ," -> "hola," como en el móvil
                 self.texto = self.texto[:self.cur - 1] + self.texto[self.cur:]
@@ -523,6 +524,8 @@ class Controlador:
             return
         if not p1:
             return
+        if final.isalpha() and not self.m.conocida(final.lower()) and not self.m.es_ingles(final):
+            return                              # "esta opocio": primero que se corrija
         fin1 = j + len(p1)
         if self.texto[fin1:a].strip():          # hay una coma u otro signo entre medias
             return
@@ -654,6 +657,10 @@ class Controlador:
                         self.m.es_ingles(sig.group().lower())
                         or not self.m.conocida(sig.group().lower())):
                     continue          # "el gym", "el wallpanel": artículo + palabra extranjera
+            sig = PALABRA_RE.search(frase, b)
+            if (sig and frase[b:sig.start()].strip() == "" and sig.group().islower()
+                    and not self.m.conocida(sig.group()) and not self.m.es_ingles(sig.group())):
+                continue              # "esta opocio": la de detrás está mal escrita, esperar
             cambios.append((a, b, n))
         if not cambios:
             return
