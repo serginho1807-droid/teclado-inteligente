@@ -1,21 +1,32 @@
 {
-  "version": "1.21",
-  "commit": "79fcc908b420a326427d6b9fac900de2b1e8517a",
+  "version": "1.22",
+  "commit": "64c8102915d61420e3f92ff37a27b9d8b69feed5",
   "archivos": {
-    "teclado.py": "fa51e5bce20b3d2a5c1b98ff4657f22d29c651d5a55f83ccc6d8e85abeff315b",
-    "motor.py": "0b740c0e44e344b6009600f3ee9f0a6248c79347ded7fd29361003b6242044d9",
-    "controlador.py": "7d7823c49d2c2f476fe99c0ad5a542d2d4dab4ac74b046805ecc3b5393b9c101",
+    "teclado.py": "3cd6224560f8c64e29e361f6ba6dd9e5db6b36af16f06920f3872599b5a5be19",
+    "motor.py": "8a510dbe861097c847221d2f57d2aac160d33f4b754ba7789b8711182c321c9a",
+    "controlador.py": "cbb28ed430cbc35487c765ad5e71e76f81d53cc645146ef861ceb77d9102a258",
     "gramatica.py": "88213dd696844073808be126a7f88729507ce2b8b4ce97dcd68b0c078392f220",
     "uia.py": "51dbe875092d2a26a73d420aa4d9076569d13add18e5d936890bf18fa5974bbe",
     "ortografia_windows.py": "e739a70e910cfbfc0d02dfbd37b32511da9b3fe175304466da4299a6b6639acc",
     "actualizador.py": "eadf148e043502a22cda161113f3f164e6035b54abfdc3d4c3dc1245471511a3",
-    "version.py": "3049dad9fdccab001b319c935d80aef1784718fc40b2574624db479fb4d4c178",
+    "version.py": "5ee58643177fd81e52fb493278e5b375e8413cdfac44b3aeac0b89b8410c67c0",
     "emojis_datos.py": "bcaade2fd80c117aa69f7387cf7807c5e9639ef30d8ee335f080d7a43701fb34",
     "ingles_datos.py": "a64fd6b3ea7185d525391f149a5b129eec40e13b05884fe714415b5bf395ecba",
     "nombres_datos.py": "46d46037cb3e85dff5841bc6983e11f7da5fa705d2e24382e36da2b1b1a4498b"
   },
   "min_programa": "1.0",
   "historial": [
+    {
+      "version": "1.22",
+      "cambios": [
+        "No adivina entre formas parecidas (necesita/necesite, env\u00edo/envi\u00f3): las deja en la barra",
+        "progresio -> progresi\u00f3n",
+        "Quita el espacio antes de ? ! , .",
+        "'no sabe cuanto?' -> cu\u00e1nto",
+        "Sin tildes delante de una palabra mal escrita",
+        "Emojis ocultos por defecto"
+      ]
+    },
     {
       "version": "1.21",
       "cambios": [
@@ -148,15 +159,6 @@
       "cambios": [
         "Los nombres propios se escriben con may\u00fascula: juan -> Juan, bogota -> Bogot\u00e1, whatsapp -> WhatsApp (aprende tambi\u00e9n los tuyos)",
         "Ingl\u00e9s: no corrige al espa\u00f1ol las palabras en ingl\u00e9s, sugiere y corrige en ingl\u00e9s, i -> I, y en frases inglesas no aplica las reglas del espa\u00f1ol"
-      ]
-    },
-    {
-      "version": "1.2",
-      "cambios": [
-        "Emojis al lado de las palabras, como en el iPhone (F4 o clic)",
-        "Puedes elegir si el teclado se actualiza solo, te pregunta antes o nunca",
-        "Corrige palabras que suenan igual: ay/hay/ah\u00ed, a ver/haber, echo/hecho, vaya/valla, tuvo/tubo, a/ha, haz/has, vez/ves",
-        "Al elegir una palabra y escribir un signo, quita el espacio sobrante"
       ]
     }
   ],
