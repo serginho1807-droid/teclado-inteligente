@@ -106,22 +106,51 @@ class Salida:
 
     def __init__(self):
         self.cola = queue.Queue()
+        self.pendientes = 0          # cambios encolados que aún no llegaron al programa
+        self._cerrojo = threading.Lock()
+        self.libre = threading.Event()   # cerrado mientras Windows espera por tu tecla:
+        self.libre.set()                 # lo nuestro va siempre DETRÁS de ella
+        self.ultima_real = 0.0           # cuándo llegó tu última tecla
         threading.Thread(target=self._bucle, daemon=True).start()
 
+    def ocupada(self):
+        return self.pendientes > 0
+
+    def _poner(self, item):
+        with self._cerrojo:
+            self.pendientes += 1
+        self.cola.put(item)
+
     def reemplazar(self, n_borrar, texto, n_suprimir=0):
-        self.cola.put((n_borrar, texto, n_suprimir, None))
+        self._poner((n_borrar, texto, n_suprimir, None))
 
     def tecla(self, vk):
         """Pulsa una tecla (p. ej. Enter) después de lo que haya en la cola."""
-        self.cola.put((0, "", 0, vk))
+        self._poner((0, "", 0, vk))
 
     def _bucle(self):
         while True:
-            n, texto, supr, vk_extra = self.cola.get()
+            item = self.cola.get()
+            self.libre.wait(0.5)
+            # el programa convierte tu tecla en letra un instante después de
+            # recibirla: si nuestro Retroceso llega antes, se come lo que no es
+            espera = 0.025 - (time.time() - self.ultima_real)
+            if espera > 0:
+                time.sleep(espera)
+            try:
+                self._enviar(*item)
+            finally:
+                with self._cerrojo:
+                    self.pendientes -= 1
+
+    def _enviar(self, n, texto, supr, vk_extra):
+            if os.environ.get("TECLADO_DEPURAR"):
+                with open(os.environ["TECLADO_DEPURAR"], "a", encoding="utf-8") as f:
+                    f.write(f"{time.time():.3f} ENVIA bs={n} txt={texto!r} vk={vk_extra}" + chr(10))
             if vk_extra:
                 arr = (INPUT * 2)(_ki(vk_extra), _ki(vk_extra, 0, 2))
                 user32.SendInput(2, arr, ctypes.sizeof(INPUT))
-                continue
+                return
             ev = []
             for vk in (0xA2, 0xA3, 0xA4, 0xA5):          # soltar Ctrl/Alt si siguen
                 if user32.GetAsyncKeyState(vk) & 0x8000:
@@ -512,6 +541,19 @@ class App:
 
     # ----- teclado -----
     def filtro(self, msg, data):
+        salida = self.ctl.salida
+        salida.libre.clear()
+        if data.dwExtraInfo != MARCA and msg in (0x100, 0x104):
+            salida.ultima_real = time.time()
+        try:
+            return self._filtro(msg, data)
+        finally:
+            salida.libre.set()
+
+    def _filtro(self, msg, data):
+        if os.environ.get("TECLADO_DEPURAR") and msg in (0x100, 0x104):
+            with open(os.environ["TECLADO_DEPURAR"], "a", encoding="utf-8") as f:
+                f.write(f"{time.time():.3f} TECLA vk={data.vkCode:#x} marca={data.dwExtraInfo == MARCA} ocupada={self.ctl.salida.pendientes}" + chr(10))
         """Se ejecuta en cada tecla, antes que on_press. False = no procesar."""
         if data.dwExtraInfo == MARCA:            # lo escribimos nosotros
             return False
@@ -579,6 +621,9 @@ class App:
         except Exception:
             self.caracter = None
         car = user32.MapVirtualKeyW(vk, 2)
+        if (self.ctl.salida.ocupada() and not ctrl and not alt and not self.acento
+                and not car & 0x80000000 and self._en_cola(vk)):
+            self.oyente.suppress_event()         # (lanza excepción: va al final)
         if car & 0x80000000:                     # tecla de tilde (muerta)
             base = chr(car & 0xFFFF)
             if shift and base == "´":
@@ -587,48 +632,67 @@ class App:
                 base = "^"
             self.acento = base
             self.evento_muerto = True
+        else:
+            # se procesa aquí, en el momento: on_press llega con retraso y, si
+            # escribes rápido, la tecla siguiente se colaba antes ("ggratis")
+            self._procesar(vk, ctrl, alt, shift)
+        return True
+
+    def _en_cola(self, vk):
+        """Escribes más rápido de lo que el teclado termina una corrección: si tu
+        tecla llegara ya, se colaría antes de los borrados ("ggratis"). Así que se
+        retiene y se escribe detrás, en orden. True si la retuvo."""
+        salida, ch = self.ctl.salida, self.caracter
+        if vk == VK_BACK:
+            salida.reemplazar(1, "")
+            self.ctl.borrar()
+        elif vk == 0x0D:
+            salida.tecla(0x0D)
+            self.ctl.fin_palabra("\n")
+        elif ch and len(ch) == 1 and ord(ch) >= 32:
+            salida.reemplazar(0, ch)
+            if ch.isalpha():
+                self.ctl.letra(ch)
+            elif ch == " ":
+                self.ctl.fin_palabra(" ")
+            else:
+                self.ctl.simbolo(ch)
+        else:
+            return False
         return True
 
     def on_press(self, key):
-        if self.evento_muerto:
-            return
-        ctrl = pulsada(VK_CONTROL)
-        alt = pulsada(VK_MENU)
-        if isinstance(key, keyboard.Key):
-            if key in (keyboard.Key.shift, keyboard.Key.shift_r, keyboard.Key.ctrl_l,
-                       keyboard.Key.ctrl_r, keyboard.Key.alt_l, keyboard.Key.alt_r,
-                       keyboard.Key.alt_gr, keyboard.Key.caps_lock):
-                return
-            acento, self.acento = self.acento, None
-            simple = not ctrl and not alt and not pulsada(VK_SHIFT)
-            if key == keyboard.Key.space and not ctrl:
-                self.ctl.fin_palabra(" ")
-            elif key == keyboard.Key.backspace and not ctrl:
-                self.ctl.borrar()
-            elif key == keyboard.Key.left and simple:
-                self.ctl.izquierda()
-            elif key == keyboard.Key.right and simple:
-                self.ctl.derecha()
-            elif key == keyboard.Key.delete and simple:
-                self.ctl.suprimir()
-            elif key == keyboard.Key.enter:
-                self.ctl.fin_palabra("\n")
-            else:                                # flechas, Tab, Inicio, Esc...
-                self.ctl.reiniciar()
-            return
-        # el carácter según Windows y tu distribución de teclado ("?" en la
-        # latinoamericana es Mayús + tecla 0xDB); pynput solo de reserva
-        ch = getattr(self, "caracter", None) or getattr(key, "char", None)
+        pass                                     # todo se procesa en filtro()
+
+    def _procesar(self, vk, ctrl, alt, shift):
+        if vk in (0x10, 0x11, 0x12, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x14):
+            return                               # Mayús, Ctrl, Alt, Bloq Mayús
         acento, self.acento = self.acento, None
-        if ch is None or ord(ch[0]) < 32 or (ctrl and not alt):
-            self.ctl.reiniciar()                 # atajos tipo Ctrl+C
-            return
-        if acento and ch.isalpha():
-            ch = combinar(acento, ch)
-        if ch.isalpha():
-            self.ctl.letra(ch)
+        simple = not ctrl and not alt and not shift
+        if vk == 0x20 and not ctrl:
+            self.ctl.fin_palabra(" ")
+        elif vk == VK_BACK and not ctrl:
+            self.ctl.borrar()
+        elif vk == 0x25 and simple:
+            self.ctl.izquierda()
+        elif vk == 0x27 and simple:
+            self.ctl.derecha()
+        elif vk == 0x2E and simple:
+            self.ctl.suprimir()
+        elif vk == 0x0D:
+            self.ctl.fin_palabra("\n")
         else:
-            self.ctl.simbolo(ch)
+            # el carácter según Windows y tu distribución de teclado
+            ch = self.caracter
+            if not ch or ord(ch[0]) < 32 or (ctrl and not alt):
+                self.ctl.reiniciar()             # flechas, Tab, Esc, Ctrl+C...
+                return
+            if acento and ch.isalpha():
+                ch = combinar(acento, ch)
+            if ch.isalpha():
+                self.ctl.letra(ch)
+            else:
+                self.ctl.simbolo(ch)
 
     def on_click(self, x, y, boton, pulsado):
         if not pulsado:
