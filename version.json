@@ -1,21 +1,27 @@
 {
-  "version": "1.24",
-  "commit": "758df74cda0580c6ef8555d76b440ad8a65cdef8",
+  "version": "1.25",
+  "commit": "ee21243cd04180f083d9078657523b5b66961fd5",
   "archivos": {
-    "teclado.py": "ecbdad09780aafc57d5f9da8492817a8b470303029c848a8cec75ba006057b01",
+    "teclado.py": "f95796c422dfb65756284c443c8918530c847009bccc149096ecde1c1b411274",
     "motor.py": "8a510dbe861097c847221d2f57d2aac160d33f4b754ba7789b8711182c321c9a",
     "controlador.py": "a0a4fa651d73c7709aa28982a913ebe52158d8bf5e29003aef5c98de3dcc9b2a",
     "gramatica.py": "88213dd696844073808be126a7f88729507ce2b8b4ce97dcd68b0c078392f220",
     "uia.py": "51dbe875092d2a26a73d420aa4d9076569d13add18e5d936890bf18fa5974bbe",
     "ortografia_windows.py": "e739a70e910cfbfc0d02dfbd37b32511da9b3fe175304466da4299a6b6639acc",
     "actualizador.py": "eadf148e043502a22cda161113f3f164e6035b54abfdc3d4c3dc1245471511a3",
-    "version.py": "5c9938f911351ad7071bf1659d1a4431040ea0367c5c64e757655fd0c7bb2ebf",
+    "version.py": "5c3c196b8788a8cd9784f5fe0ab210ee5b3e9a881e0db7064813ed4c7ab93753",
     "emojis_datos.py": "bcaade2fd80c117aa69f7387cf7807c5e9639ef30d8ee335f080d7a43701fb34",
     "ingles_datos.py": "a64fd6b3ea7185d525391f149a5b129eec40e13b05884fe714415b5bf395ecba",
     "nombres_datos.py": "46d46037cb3e85dff5841bc6983e11f7da5fa705d2e24382e36da2b1b1a4498b"
   },
   "min_programa": "1.0",
   "historial": [
+    {
+      "version": "1.25",
+      "cambios": [
+        "Arreglo: algunas correcciones con el espacio no se hac\u00edan desde la 1.24 (paqute -> paquete)"
+      ]
+    },
     {
       "version": "1.24",
       "cambios": [
@@ -152,13 +158,6 @@
       "version": "1.6",
       "cambios": [
         "Al pulsar Enter con una palabra a medias o mal escrita, se completa o corrige antes de enviar el mensaje"
-      ]
-    },
-    {
-      "version": "1.5",
-      "cambios": [
-        "Un solo Retroceso tras una palabra corregida o predicha: borra el espacio y deja el cursor al final de la palabra, con las opciones en la barra",
-        "La palabra que escribiste sigue como opci\u00f3n aunque borres la corregida"
       ]
     }
   ],
