@@ -222,6 +222,21 @@ user32.ToUnicodeEx.argtypes = [wt.UINT, wt.UINT, ctypes.c_void_p, wt.LPWSTR, cty
                                wt.UINT, ctypes.c_void_p]
 
 
+class Suprimir(Exception):
+    """Que Windows no entregue esta tecla al programa."""
+
+
+class Tecla:
+    """Copia de lo que trae el gancho (sus datos solo valen mientras dura)."""
+
+    def __init__(self, vk, scan, extra, bloq_mayus):
+        self.vkCode, self.scanCode, self.dwExtraInfo = vk, scan, extra
+        self.bloq_mayus = bloq_mayus
+
+
+BLOQ_MAYUS = [0]
+
+
 def traducir_tecla(vk, scan, hwnd):
     """Qué carácter escribe esta tecla con la distribución de teclado de esa ventana
     (latinoamericana, española...). Usa ToUnicodeEx con el indicador 4, que no
@@ -231,7 +246,7 @@ def traducir_tecla(vk, scan, hwnd):
     for v in (0x10, 0xA0, 0xA1, 0x11, 0xA2, 0xA3, 0x12, 0xA4, 0xA5):
         if pulsada(v):
             estado[v] = 0x80
-    if user32.GetKeyState(0x14) & 1:                  # Bloq Mayús
+    if BLOQ_MAYUS[0]:                                 # Bloq Mayús
         estado[0x14] = 0x01
     buf = ctypes.create_unicode_buffer(8)
     n = user32.ToUnicodeEx(vk, scan, estado, buf, 8, 4, hkl)
@@ -541,14 +556,45 @@ class App:
 
     # ----- teclado -----
     def filtro(self, msg, data):
+        """Gancho de Windows. El trabajo se hace en el hilo «trabajador»: dentro del
+        gancho Windows no deja llamar a su corrector (COM) y las correcciones fallaban
+        en silencio ("paqute" no pasaba a "paquete"). El gancho espera a que termine,
+        así el orden de las teclas se mantiene."""
+        if data.dwExtraInfo == MARCA:            # lo escribimos nosotros
+            return False
+        if msg not in (0x100, 0x104):            # soltar tecla
+            self.ultima_tecla = time.time()
+            return False
         salida = self.ctl.salida
         salida.libre.clear()
-        if data.dwExtraInfo != MARCA and msg in (0x100, 0x104):
-            salida.ultima_real = time.time()
+        salida.ultima_real = time.time()
+        d = Tecla(data.vkCode, data.scanCode, data.dwExtraInfo, user32.GetKeyState(0x14) & 1)
+        res, hecho = {}, threading.Event()
+
+        def tarea():
+            try:
+                res["r"] = self._filtro(msg, d)
+            except Suprimir:
+                res["s"] = True
+            except Exception:
+                res["r"] = True
+            finally:
+                hecho.set()
         try:
-            return self._filtro(msg, data)
+            self.trabajos.put(tarea)
+            hecho.wait(0.2)
         finally:
             salida.libre.set()
+        if res.get("s"):
+            self.oyente.suppress_event()
+        return res.get("r", True)
+
+    def _suprimir(self):
+        raise Suprimir()
+
+    def _trabajador(self):
+        while True:
+            self.trabajos.get()()
 
     def _filtro(self, msg, data):
         if os.environ.get("TECLADO_DEPURAR") and msg in (0x100, 0x104):
@@ -569,10 +615,10 @@ class App:
             self.ctl.reiniciar()
             self.ui.put(("aviso", "⏸ Teclado en pausa" if self.ctl.pausado
                          else "▶ Teclado activo"))
-            self.oyente.suppress_event()
+            self._suprimir()
         if ctrl and shift and vk == 0x7B:        # Ctrl+Shift+F12
             self.ui.put("salir")
-            self.oyente.suppress_event()
+            self._suprimir()
         if self.ctl.pausado or self.ctl.contrasena:
             return False
         if pulsada(0x5B) or pulsada(0x5C) or vk in (0x5B, 0x5C):
@@ -592,14 +638,14 @@ class App:
         if app_activa(hwnd).lower() in self.excluir:
             return False
         if vk == 0x20 and not ctrl and not alt and not shift and self.ctl.espacio_predice():
-            self.oyente.suppress_event()         # espacio tras espacio: tu siguiente palabra
+            self._suprimir()         # espacio tras espacio: tu siguiente palabra
         if vk == 0x0D and not ctrl and not alt and self.ctl.antes_de_enter():
             # "vamos a hac" + Enter: primero completar/corregir, luego enviar
             self.ctl.salida.tecla(0x0D)
             self.ctl.fin_palabra("\n")
-            self.oyente.suppress_event()         # (lanza excepción: va al final)
+            self._suprimir()         # (lanza excepción: va al final)
         if vk == VK_BACK and not ctrl and not alt and self.ctl.ver_opciones_correccion():
-            self.oyente.suppress_event()         # tras corregir: no borra, da opciones
+            self._suprimir()         # tras corregir: no borra, da opciones
         indice = None
         if ctrl and not alt and 0x31 <= vk <= 0x39:   # Ctrl+1..9 (AltGr no)
             indice = vk - 0x31
@@ -611,19 +657,20 @@ class App:
         if indice is not None:
             if indice < len(self.ctl.visibles):
                 self.ctl.elegir(indice)
-                self.oyente.suppress_event()
+                self._suprimir()
             elif indice == len(self.ctl.visibles) and self.ctl.emoji:
                 self.ctl.elegir_emoji()                # la tecla de después: el emoji
-                self.oyente.suppress_event()
+                self._suprimir()
         self.ctl.via = None
         try:
+            BLOQ_MAYUS[0] = getattr(data, "bloq_mayus", 0)
             self.caracter = traducir_tecla(vk, data.scanCode, hwnd)
         except Exception:
             self.caracter = None
         car = user32.MapVirtualKeyW(vk, 2)
         if (self.ctl.salida.ocupada() and not ctrl and not alt and not self.acento
                 and not car & 0x80000000 and self._en_cola(vk)):
-            self.oyente.suppress_event()         # (lanza excepción: va al final)
+            self._suprimir()         # (lanza excepción: va al final)
         if car & 0x80000000:                     # tecla de tilde (muerta)
             base = chr(car & 0xFFFF)
             if shift and base == "´":
@@ -714,6 +761,9 @@ class App:
                 except Exception:
                     pass
         self.ultima_tecla = self.ultimo_raton = time.time()
+        if not getattr(self, "trabajos", None):
+            self.trabajos = queue.Queue()
+            threading.Thread(target=self._trabajador, daemon=True).start()
         self.oyente = keyboard.Listener(on_press=self.on_press, win32_event_filter=self.filtro)
         self.oyente.start()
         self.raton = mouse.Listener(on_click=self.on_click, on_move=self.on_move)
