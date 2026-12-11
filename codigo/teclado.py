@@ -294,6 +294,7 @@ class App:
     # ----- barra de sugerencias -----
     def crear_barra(self):
         self.root = tk.Tk()
+        self.root.report_callback_exception = lambda t, v, tb: sys.excepthook(t, v, tb)
         self.root.withdraw()
         b = self.barra = tk.Toplevel(self.root)
         b.overrideredirect(True)
@@ -577,6 +578,8 @@ class App:
             except Suprimir:
                 res["s"] = True
             except Exception:
+                import traceback
+                anotar("ERROR en una tecla " + traceback.format_exc())
                 res["r"] = True
             finally:
                 hecho.set()
@@ -823,6 +826,7 @@ class App:
         self.root.after(10000, self._quizas_reiniciar)
 
     def salir(self):
+        anotar("salir (Ctrl+Mayús+F12, menú o actualización)")
         with self.ctl.lock:
             self.motor.guardar()
         self.oyente.stop()
@@ -851,7 +855,45 @@ def cargar_config():
     return cfg
 
 
+# ---------------- registro de errores ----------------
+REGISTRO = os.path.join(CARPETA_DATOS, "errores.log")
+
+
+def anotar(texto):
+    """Guarda en errores.log lo que pasó (para saber por qué se cerró)."""
+    try:
+        os.makedirs(CARPETA_DATOS, exist_ok=True)
+        if os.path.exists(REGISTRO) and os.path.getsize(REGISTRO) > 500000:
+            os.replace(REGISTRO, REGISTRO + ".viejo")
+        with open(REGISTRO, "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S") + " " + texto + chr(10))
+    except Exception:
+        pass
+
+
+def vigilar_errores():
+    """Cualquier error sin atrapar (en cualquier hilo) y los cierres bruscos de
+    Python quedan escritos en errores.log."""
+    import traceback
+    import faulthandler
+
+    def error(tipo, valor, tb):
+        anotar("ERROR " + "".join(traceback.format_exception(tipo, valor, tb)))
+    sys.excepthook = error
+    threading.excepthook = lambda a: error(a.exc_type, a.exc_value, a.exc_traceback)
+    try:
+        global _FALLO
+        _FALLO = open(REGISTRO + ".fallo", "a", encoding="utf-8")
+        faulthandler.enable(_FALLO)                 # cierres de verdad (no de Python)
+    except Exception:
+        pass
+    import atexit
+    atexit.register(lambda: anotar("cerrado (fin normal del programa)"))
+
+
 def main():
+    vigilar_errores()
+    anotar("arranca " + " ".join(sys.argv[1:]))
     cfg = cargar_config()
     if sys.argv[1:] == ["--autoprueba"]:            # comprobar que el .exe funciona
         m = Motor(os.path.join(os.environ.get("TEMP", AQUI), "tec_prueba.json"))
