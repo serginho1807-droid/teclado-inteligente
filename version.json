@@ -1,21 +1,27 @@
 {
-  "version": "1.26",
-  "commit": "278c1681c69c52d99880c88e97f4b2c91cadc4e7",
+  "version": "1.27",
+  "commit": "33ced2d739d8691a9af6168f192d1268702a78fb",
   "archivos": {
     "teclado.py": "c40266d6cdbebfc22befdd3af8ea060a7b471ce46cb2ce2e2ec52a4c2ee8f461",
     "motor.py": "8a510dbe861097c847221d2f57d2aac160d33f4b754ba7789b8711182c321c9a",
-    "controlador.py": "a0a4fa651d73c7709aa28982a913ebe52158d8bf5e29003aef5c98de3dcc9b2a",
+    "controlador.py": "49eb9f17ca87b0eea175183c4ce6da95f1bf14d7ac1a2fce89c547c9a251be6c",
     "gramatica.py": "88213dd696844073808be126a7f88729507ce2b8b4ce97dcd68b0c078392f220",
     "uia.py": "51dbe875092d2a26a73d420aa4d9076569d13add18e5d936890bf18fa5974bbe",
     "ortografia_windows.py": "e739a70e910cfbfc0d02dfbd37b32511da9b3fe175304466da4299a6b6639acc",
     "actualizador.py": "eadf148e043502a22cda161113f3f164e6035b54abfdc3d4c3dc1245471511a3",
-    "version.py": "6af69f53272202cbfaa42880bced280684a37180b8dc4fc670ac32a65c38dc82",
+    "version.py": "0c2e19268c6cf99f0a712e359cac2a9dd7e3df9bfb24a481f4b85c6d7e88601a",
     "emojis_datos.py": "bcaade2fd80c117aa69f7387cf7807c5e9639ef30d8ee335f080d7a43701fb34",
     "ingles_datos.py": "a64fd6b3ea7185d525391f149a5b129eec40e13b05884fe714415b5bf395ecba",
     "nombres_datos.py": "46d46037cb3e85dff5841bc6983e11f7da5fa705d2e24382e36da2b1b1a4498b"
   },
   "min_programa": "1.0",
   "historial": [
+    {
+      "version": "1.27",
+      "cambios": [
+        "Al volver con Retroceso a una palabra, la que escribiste queda de primera opci\u00f3n en la barra mientras la editas"
+      ]
+    },
     {
       "version": "1.26",
       "cambios": [
@@ -151,13 +157,6 @@
       "version": "1.8",
       "cambios": [
         "Preguntas con palabras de entrada: 'bueno pero entonces cuando nos vemos?' -> 'Bueno pero entonces \u00bfcu\u00e1ndo nos vemos?' (tambi\u00e9n 'a qu\u00e9 hora', 'con qui\u00e9n'...)"
-      ]
-    },
-    {
-      "version": "1.7",
-      "cambios": [
-        "Si Windows desconecta el teclado, se vuelve a conectar solo en unos segundos",
-        "El Enter es m\u00e1s ligero (corrige sin hacer esperar a Windows)"
       ]
     }
   ],
