@@ -740,6 +740,16 @@ class Controlador:
                     self.rechazadas.pop(next(iter(self.rechazadas)))
             if self.ultima_corr:     # sigue de opción mientras borras la corregida
                 self.deshacer, self.ultima_corr = self.ultima_corr, None
+            elif (self.cur > 1 and self.texto[self.cur - 1] == " "
+                    and self.texto[self.cur - 2].isalpha()):
+                # vuelves a una palabra que no se corrigió: la que escribiste queda
+                # de primera opción mientras la editas ("Wallpanel" -> "Wallpan")
+                i = self.cur - 1
+                while i > 0 and self.texto[i - 1].isalpha():
+                    i -= 1
+                w = self.texto[i:self.cur - 1]
+                if len(w) >= 2:
+                    self.deshacer, self.deshacer_ini = (w, w), i
             if self.cur > 0:
                 self.texto = self.texto[:self.cur - 1] + self.texto[self.cur:]
                 self.cur -= 1
@@ -831,7 +841,8 @@ class Controlador:
             self.espacio_auto = self.cur if sep == " " else None   # lo puso el teclado
             if self.deshacer:
                 self.rechazadas.pop(self.deshacer[0].lower(), None)   # ya elegiste en la barra
-            if self.deshacer and palabra.lower() == self.deshacer[0].lower():
+            if (self.deshacer and palabra.lower() == self.deshacer[0].lower()
+                    and self.deshacer[0] != self.deshacer[1]):
                 self.m.proteger(palabra)          # no volver a corregirla
             else:
                 self.m.aprender(palabra, anterior)
