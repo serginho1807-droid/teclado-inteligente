@@ -33,6 +33,20 @@ DET_PLURAL = {"los", "las", "unos", "unas", "esos", "esas", "estos", "estas", "m
               "sus", "otros", "otras", "aquellos", "aquellas", "nuestros", "nuestras",
               "vuestros", "vuestras", "eso", "esto", "es", "tus", "dels"}
 
+# palabras de 1-2 letras de verdad: con ellas el espacio nunca completa
+CORTAS_REALES = {"a", "e", "o", "u", "y", "de", "el", "la", "lo", "le", "en", "es", "mi", "tu",
+                 "te", "se", "si", "sí", "no", "ni", "ya", "yo", "un", "me", "ha", "he", "va",
+                 "ve", "da", "di", "dé", "fe", "al", "ok", "oh", "ah", "eh", "ay", "uy", "ti",
+                 "tú", "mí", "él", "sé", "té", "ir", "id", "ve", "vi", "vio", "pa", "q", "x"}
+# tras estas palabras lo que viene suele ir en plural: "los mue" -> muebles
+PIDE_PLURAL = {"los", "las", "unos", "unas", "esos", "esas", "estos", "estas", "mis", "tus",
+               "sus", "otros", "otras", "aquellos", "aquellas", "nuestros", "nuestras",
+               "vuestros", "vuestras", "dos", "tres", "cuatro", "cinco", "seis", "siete",
+               "ocho", "nueve", "diez", "muchos", "muchas", "varios", "varias", "algunos",
+               "algunas", "pocos", "pocas", "ciertos", "ciertas", "tantos", "tantas",
+               "cuantos", "cuantas", "cuántos", "cuántas", "ambos", "ambas", "demás",
+               "todos", "todas", "nuevos", "nuevas", "dichos", "dichas"}
+
 # verbos tras los que qué/cómo/dónde/cuándo forman una pregunta indirecta
 VERBOS_PREGUNTA = {
     "sé", "no se", "no sé", "sabes", "sabe", "sabemos", "saben", "saber", "sabía", "sabia",
@@ -883,6 +897,7 @@ class Motor:
         p = prefijo.lower()
         bp = sin_tildes(p)
         con_tilde = bp != p
+        plural = self.pide_plural(anterior)
 
         def vale(w):
             if len(w) <= len(p) or (con_tilde and not w.startswith(p)):
@@ -925,9 +940,78 @@ class Motor:
                     and self.usuario.get(w, 0) < 3 and not self.win.correcta(w)):
                 continue                      # erratas que circulan: "creoque", "tambiem"
             res.append(w)
-            if len(res) >= n:
+            if len(res) >= (3 * n if plural else n):
                 break
-        return res
+        if plural:
+            res = self._en_plural(res, p, anterior)
+        return res[:n]
+
+    def completar_corta(self, w, anterior=None):
+        """Con 1 o 2 letras el espacio solo completa si es casi seguro: no es una
+        palabra ("qu", "pr"), y la que sale la escribes tú a menudo ahí (o en
+        general) y gana con claridad a la segunda."""
+        w = w.lower()
+        if not (1 <= len(w) <= 2) or not w.isalpha():
+            return None
+        if w in CORTAS_REALES or self.usuario.get(w, 0) >= 3 or w in self.protegidas:
+            return None                           # "a", "y", "de", "la"... o una tuya ("pa")
+        opciones = self.completar(w, anterior, 2)
+        if not opciones:
+            return None
+        c = opciones[0]
+        ant = anterior.lower().split()[-1] if anterior else None
+        tras = self.bigramas.get(ant, {}).get(c, 0) if ant else 0
+        mia = self.usuario.get(c, 0)
+        if (tras < 3) if len(w) == 1 else (tras < 2 and mia < 8):
+            return None                           # poca costumbre: mejor no (1 letra: solo
+                                                  # si la sueles poner justo detrás de esa)
+        if len(opciones) > 1:
+            o = opciones[1]
+            tras2 = self.bigramas.get(ant, {}).get(o, 0) if ant else 0
+            if (tras, mia) <= (2 * tras2, 2 * self.usuario.get(o, 0)) and tras <= 2 * tras2:
+                return None                       # dos igual de probables
+        return c
+
+    def pide_plural(self, anterior):
+        """¿Lo siguiente va en plural? "los", "mis", "dos"... o "los muebles" + adjetivo."""
+        ant = anterior.lower().split() if anterior else []
+        if not ant:
+            return False
+        if ant[-1] in PIDE_PLURAL:
+            return True
+        return (len(ant) >= 2 and ant[-2] in PIDE_PLURAL and len(ant[-1]) > 3
+                and ant[-1].endswith("s"))
+
+    def plural_de(self, w):
+        """mueble -> muebles, canción -> canciones, luz -> luces (si existe)."""
+        if w.endswith("s"):
+            return None
+        if w[-1] in "aeiouáéó":
+            opciones = [w + "s"]
+        elif w.endswith("z"):
+            opciones = [w[:-1] + "ces"]
+        else:
+            quita = w[:-2] + sin_tildes(w[-2]) + w[-1] if len(w) > 2 else w
+            opciones = [quita + "es", w + "es"]
+        for o in opciones:
+            if self.frec.get(o, 0) >= 200 or self.usuario.get(o, 0) >= 2:
+                return o
+        return None
+
+    def _en_plural(self, lista, prefijo, anterior=None):
+        """Las formas en plural primero (sin repetir): ["mueble", "muerte"] ->
+        ["muebles", "muertes", ...]."""
+        bp, res = sin_tildes(prefijo), []
+        for w in lista:
+            pl = self.plural_de(w)
+            pl = pl if pl and sin_tildes(pl).startswith(bp) else None
+            for x in ((pl, w) if pl else (w,)):
+                if x not in res:
+                    res.append(x)
+        fin = anterior.lower().split()[-1][-2:] if anterior else ""
+        genero = fin if fin in ("os", "as") else None    # "las" -> blancas, "los" -> blancos
+        return sorted(res, key=lambda x: (0 if genero and x.endswith(genero)
+                                          else 1 if x.endswith("s") else 2))
 
     # ---------- tildes según el contexto (como el iPhone) ----------
     def _es_infinitivo(self, b):
