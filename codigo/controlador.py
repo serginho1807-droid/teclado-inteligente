@@ -450,8 +450,13 @@ class Controlador:
                     pass       # con mayúscula en mitad de la frase y desconocida: un nombre
                 elif (self.cfg["autocorregir"] and sep not in NO_CORREGIR_CON
                         and (len(w) >= self.cfg["min_letras_autocorregir"]
-                             or self.m.error_aprendido(w.lower(), anterior))):
-                    corr = self.m.reemplazo(w, anterior)
+                             or self.m.error_aprendido(w.lower(), anterior)
+                             or self.cfg.get("completar_corta", True))):
+                    if (len(w) >= self.cfg["min_letras_autocorregir"]
+                            or self.m.error_aprendido(w.lower(), anterior)):
+                        corr = self.m.reemplazo(w, anterior)
+                    else:                          # 1-2 letras: solo si es casi seguro
+                        corr = self.m.completar_corta(w, anterior)
                     if corr:
                         final = aplicar_mayus(w, corr)
                         self.salida.reemplazar(len(w) + 1, final + sep)
@@ -928,4 +933,12 @@ class Controlador:
                 r = self.m.reemplazo(buf, anterior)
                 self.ultimo_reemplazo = ((buf, anterior), r)   # para el Enter
                 self.resaltar = bool(r)
+            elif (buf and b == self.cur and self.cfg["autocorregir"]
+                    and self.cfg.get("completar_corta", True)):
+                c = self.m.completar_corta(buf, anterior)
+                if c:                                  # "qu" -> que: el espacio ya completa
+                    c = aplicar_mayus(buf, c)
+                    self.visibles = [c] + [v for v in self.visibles if v.lower() != c.lower()]
+                    self.visibles = self.visibles[:self.cfg["num_sugerencias"]]
+                    self.resaltar = True
             return list(self.visibles)
