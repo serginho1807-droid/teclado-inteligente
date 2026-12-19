@@ -590,6 +590,8 @@ class Controlador:
             return False                             # "y asi" -> "y así", no "ya si"
         if self.m.conocida(l1) and self.m.conocida(l2):
             return False                             # las dos existen: no tocar
+        if self.m.conocida(actual1.lower()) and self.m.conocida(l2):
+            return False                             # "eleme"->"elementos se": ya quedó bien, no "elem ese"
         opciones = []
         if len(l1) > 1:
             opciones.append((o1[:-1], o1[-1] + o2))  # "Creoq ue" -> "Creo que"
