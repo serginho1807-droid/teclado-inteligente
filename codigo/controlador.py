@@ -701,10 +701,13 @@ class Controlador:
         if i == 0 and not self.inicio_campo:
             return                                   # no sabemos dónde empieza la frase
         import re
-        trozos = list(re.finditer(r"[^\W\d_]+", t[i:fin]))[:9]
+        todos = list(re.finditer(r"[^\W\d_]+", t[i:fin]))
+        trozos = todos[:9]
         if not trozos:
             return
-        nuevas = self.m.tilde_pregunta([m.group() for m in trozos])
+        # "completa": la última de las 9 es de verdad la última de la frase
+        # (si no, "...con zócalo y que se active!" ponía "qué" a media frase)
+        nuevas = self.m.tilde_pregunta([m.group() for m in trozos], len(todos) <= 9)
         if all(m.group().lower() == n for m, n in zip(trozos, nuevas)):
             return
         ini = i + trozos[0].start()
