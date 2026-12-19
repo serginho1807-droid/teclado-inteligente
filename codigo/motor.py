@@ -1098,7 +1098,7 @@ class Motor:
                     return base, b
         return None
 
-    def tilde_pregunta(self, palabras):
+    def tilde_pregunta(self, palabras, completa=True):
         """Al cerrar una pregunta con "?": la palabra interrogativa del principio
         lleva tilde ("Como estas?" -> "Cómo estás?"). Recibe las palabras de la
         frase y devuelve la lista corregida."""
@@ -1110,7 +1110,7 @@ class Motor:
                 res[i] = INTERROGATIVOS[res[i]]
                 if i + 1 < len(res) and res[i + 1] in VERBO_TILDE:
                     res[i + 1] = VERBO_TILDE[res[i + 1]]
-        elif len(res) > 1 and res[-1] in INTERROGATIVOS:
+        elif completa and len(res) > 1 and res[-1] in INTERROGATIVOS:
             res[-1] = INTERROGATIVOS[res[-1]]             # "no sabe cuanto?" -> cuánto
         return res
 
