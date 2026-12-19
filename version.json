@@ -1,21 +1,29 @@
 {
-  "version": "1.31",
-  "commit": "cecd4de1cd2054e9d721f7ad61dabc1583044dcd",
+  "version": "1.32",
+  "commit": "675c706ef67ea8d161ad31c3fda6c18c5151bb04",
   "archivos": {
     "teclado.py": "c40266d6cdbebfc22befdd3af8ea060a7b471ce46cb2ce2e2ec52a4c2ee8f461",
-    "motor.py": "ddb4f2f2209eb19f7db8f25ee8680d2f881843f807ff7d93ba076fbc4453b8eb",
+    "motor.py": "26f8ee1156cb25eb6b4eeb6f1fa4d6b92e95b709f9d0a328d02f777003792fff",
     "controlador.py": "df762c8e2dd80ac8ad9d304548e964c8e58c65bf1765f13e3b9dfc016d42f7da",
     "gramatica.py": "b3f3786dba3185aca1816f88f45704dfc9dfb56ede7aacb69f74500c00496394",
     "uia.py": "51dbe875092d2a26a73d420aa4d9076569d13add18e5d936890bf18fa5974bbe",
     "ortografia_windows.py": "e739a70e910cfbfc0d02dfbd37b32511da9b3fe175304466da4299a6b6639acc",
     "actualizador.py": "eadf148e043502a22cda161113f3f164e6035b54abfdc3d4c3dc1245471511a3",
-    "version.py": "3fbfe89adf954f46e847bcf58af30227bc3ff0152ab5c200b08f84924a9e1900",
+    "version.py": "74847ac64164fb4a46e8de7cdc275a7b7f821830f88ce7d33c46436b16acb447",
     "emojis_datos.py": "bcaade2fd80c117aa69f7387cf7807c5e9639ef30d8ee335f080d7a43701fb34",
     "ingles_datos.py": "a64fd6b3ea7185d525391f149a5b129eec40e13b05884fe714415b5bf395ecba",
     "nombres_datos.py": "46d46037cb3e85dff5841bc6983e11f7da5fa705d2e24382e36da2b1b1a4498b"
   },
   "min_programa": "1.0",
   "historial": [
+    {
+      "version": "1.32",
+      "cambios": [
+        "Nunca corrige hacia palabras vulgares (cona ya no es co\u00f1a)",
+        "'quelos' -> 'que los'",
+        "'mediad' -> 'medida' (letras al rev\u00e9s gana al completado)"
+      ]
+    },
     {
       "version": "1.31",
       "cambios": [
@@ -152,13 +160,6 @@
       "version": "1.13",
       "cambios": [
         "El aprendizaje nunca rompe la ortografia ni las reglas de la RAE"
-      ]
-    },
-    {
-      "version": "1.12",
-      "cambios": [
-        "Aprende al momento: errores que arreglas, correcciones que deshaces, tildes y palabras que eliges",
-        "amarillo sin esperar a la barra"
       ]
     }
   ],
