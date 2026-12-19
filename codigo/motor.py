@@ -431,13 +431,23 @@ class Motor:
 
     # ---------- aprender al momento de lo que arreglas tú ----------
     VECES_APRENDER = 2
+    # el/él, se/sé, tu/tú...: las dos existen y la tilde depende de la frase
+    # ("con él" / "con el botón", "no sé" / "no se cobra"). Eso lo decide la
+    # gramática (RAE), nunca lo aprendido por costumbre.
+    DIACRITICAS = {"el", "se", "tu", "mi", "si", "de", "te", "mas", "aun", "solo",
+                   "que", "como", "cuando", "donde", "quien", "cual", "cuanto",
+                   "cuanta", "cuantos", "cuantas", "quienes", "cuales"}
+
+    def _diacritica(self, mal, bien):
+        return mal in self.DIACRITICAS and sin_tildes(bien) == mal
 
     def aprender_error(self, mal, bien, anterior=None, peso=1):
         """Lo arreglaste a mano: "tinda" -> "tienda". A la segunda vez (o a la
         primera si deshiciste una corrección para ponerlo) ya lo hace solo.
         Con `anterior` vale solo en ese contexto ("esta" -> "está" tras "como")."""
         mal, bien = mal.lower(), bien.lower()
-        if not mal or mal == bien or not PALABRA_RE.fullmatch(mal) or len(mal) > 30:
+        if (not mal or mal == bien or not PALABRA_RE.fullmatch(mal) or len(mal) > 30
+                or self._diacritica(mal, bien)):
             return
         if (not PALABRA_RE.fullmatch(bien.replace(" ", "")) or self.falta_ortografia(bien)
                 or self.es_errata(bien)):
@@ -458,7 +468,7 @@ class Motor:
     def error_aprendido(self, w, anterior=None):
         if anterior:
             e = self.errores.get(f"{anterior.split()[-1].lower()} {w}")
-            if e and e["n"] >= self.VECES_APRENDER:
+            if e and e["n"] >= self.VECES_APRENDER and not self._diacritica(w, e["a"]):
                 return e["a"]
         e = self.errores.get(w)
         if not e or e["n"] < self.VECES_APRENDER:
@@ -493,7 +503,7 @@ class Motor:
             d = self.elegidas.get(k)
             if d:
                 p = max(d, key=d.get)
-                if d[p] >= self.VECES_APRENDER:
+                if d[p] >= self.VECES_APRENDER and not self._diacritica(e, p):
                     return p
         return None
 
