@@ -123,6 +123,9 @@ PALABRA_RE =re.compile(r"[^\W\d_]+", re.UNICODE)
 
 # Teclas vecinas (teclado español): "lod" -> "los" (la d está junto a la s)
 _FILAS = ("qwertyuiop", "asdfghjklñ", "zxcvbnm")
+# palabritas que suelen quedar pegadas a la siguiente ("quelos" = "que los")
+FUNCIONALES = {"que", "de", "la", "las", "lo", "los", "el", "en", "se", "con", "por",
+               "para", "un", "una", "al", "del", "les", "nos", "sin", "muy", "pero"}
 VECINAS = {}
 for _f, _fila in enumerate(_FILAS):
     for _i, _c in enumerate(_fila):
@@ -399,6 +402,18 @@ class Motor:
                 mejor = x
         return mejor
 
+    def _al_reves(self, w, comp):
+        """Rara + dos letras al revés de una palabra mucho más usada que el
+        completado: "mediad" -> "medida" (no "mediados")."""
+        if len(w) < 4 or self.corriente(w) or not self.corriente(comp):
+            return None
+        for i in range(len(w) - 1):
+            c = w[:i] + w[i + 1] + w[i] + w[i + 2:]
+            if (c != w and self.frec.get(c, 0) >= COMUN
+                    and self.frec.get(c, 0) > 2 * self.frec.get(comp, 0)):
+                return c
+        return None
+
     def es_errata(self, w):
         return bool(self.errata_de(w))
 
@@ -664,7 +679,20 @@ class Motor:
                     return cand
         return None
 
+    # nunca se pone por corrección o completado ("la cona" no es "la coña")
+    NO_PONER = {"coña", "coño", "coños", "polla", "pollas", "puta", "putas", "puto",
+                "putos", "mierda", "culo", "culos", "verga", "vergas", "pene", "penes",
+                "teta", "tetas", "cagar", "follar", "joder", "marica", "maricón",
+                "zorra", "zorras", "pendejo", "pendeja", "huevón", "gonorrea"}
+
     def reemplazo(self, palabra, anterior=None):
+        r = self._reemplazo(palabra, anterior)
+        if r and r.lower() != palabra.lower() and any(
+                x in self.NO_PONER for x in r.lower().split()):
+            return None
+        return r
+
+    def _reemplazo(self, palabra, anterior=None):
         """Lo que pondrá la barra espaciadora en lugar de lo escrito (o None).
         Si la palabra ya está bien escrita, siempre se deja como está."""
         w = palabra.lower()
@@ -726,6 +754,8 @@ class Motor:
                 comp = self.completar(w, anterior, 1)
                 if comp:
                     c = comp[0]
+                    if self.usuario.get(w, 0) < 2 and self._al_reves(w, c):
+                        return self._al_reves(w, c)   # "mediad" -> medida
                     fw, fc = self.frec.get(w, 0), self.frec.get(c, 0)
                     # "mayu", "mayus": existen pero casi nadie las escribe
                     if fw < RARA and self.usuario.get(w, 0) < 2 and (
@@ -773,6 +803,11 @@ class Motor:
                 return comp[0]                    # una palabra tuya que empieza así
             a, b = separada.split(" ", 1)
             cerca = self.una_letra(w)             # "teclaro" -> teclado, no "te claro"
+            lejana = cerca and len(cerca) == len(w) and not any(
+                q in VECINAS.get(p, ()) for p, q in zip(w, sin_tildes(cerca)) if p != q)
+            if (lejana and a in FUNCIONALES and len(b) >= 3
+                    and self.frec.get(b, 0) >= COMUN):
+                return separada                   # "quelos" -> "que los", no "vuelos"
             if cerca and cerca != b:              # ("aveces": "a veces", no "veces")
                 if self.win and self.dudosa(w, cerca, self.win.sugerir(w)[:6]):
                     return None                   # "quieroe": quiero o quiere
@@ -786,6 +821,9 @@ class Motor:
             return None                           # "los to": mejor no tocarla
         if self.completar_con_espacio:
             comp = self.completar(w, anterior, 1)
+            vuelta = comp and self._al_reves(w, comp[0])
+            if vuelta:
+                return vuelta                     # "mediad" -> medida, no "mediados"
             if comp and self.corriente(comp[0]):
                 # solo faltaba la última letra: "proveedo" -> proveedor, no proveedores
                 for corta in self.completar(w, anterior, 5)[1:]:
