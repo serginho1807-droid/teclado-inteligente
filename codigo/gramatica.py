@@ -47,6 +47,14 @@ PRONOMBRES = CLITICOS | {"lo", "la", "los", "las", "esto", "eso", "aquello", "es
                          "quien", "quién", "cual", "cuál", "mismo", "misma", "solo", "sola",
                          "cada", "otro", "otra", "ninguno", "ninguna", "alguno", "alguna"}
 ANTES_DE_SE = {"no", "ya", "lo", "tampoco", "ni", "bien", "yo"}
+# palabras que siguen a "no sé" y nunca son verbo ("no se cobra" queda "se")
+TRAS_SE_SABER = {"que", "qué", "como", "cómo", "cuando", "cuándo", "donde", "dónde",
+                 "cual", "cuál", "cuales", "cuáles", "quien", "quién", "quienes",
+                 "quiénes", "cuanto", "cuánto", "cuanta", "cuánta", "cuantos", "cuántos",
+                 "cuantas", "cuántas", "si", "nada", "mucho", "muy", "nunca", "todavía",
+                 "todavia", "aún", "aun", "ni", "exactamente", "realmente", "bien",
+                 "tampoco", "eso", "esto", "porque", "por", "hacer", "decir", "nadar",
+                 "cocinar", "manejar", "usted", "vos", "tú", "ustedes"}
 ANTES_DE_SI = {"que", "eso", "claro", "pues", "creo", "dijo", "dije", "porque",
                "esto", "ahora", "también", "tambien", "a", "para", "de", "entre", "por"}
 CIERRES = set(".?!,;:…)\"»")
@@ -199,8 +207,9 @@ class Gramatica:
                     cambios[i] = "sé"               # "lo sé.", "no sé."
                 elif prev == "yo" and "Inf" in sig.morph.get("VerbForm"):
                     cambios[i] = "sé"               # "yo sé cocinar"
-                elif (sig.pos_ not in ("VERB", "AUX") and sig.text.lower() not in CLITICOS
-                      and sig.text.lower() not in ("lo", "la", "los", "las")):
+                elif sig.text.lower() in TRAS_SE_SABER:
+                    # solo con palabras que no pueden ser verbo: "no se cobra"
+                    # ("cobra" parece sustantivo) sigue siendo "se"
                     cambios[i] = "sé"               # "no sé qué", "no sé si"
             elif w == "si":
                 if sig is FIN and (prev is None or prev in ANTES_DE_SI):
