@@ -1,21 +1,27 @@
 {
-  "version": "1.28",
-  "commit": "1a88236ef560425f991ffd53eadcc811c18da927",
+  "version": "1.29",
+  "commit": "9030cbedd882eb9c37fda066b47b6a9c3ee300e5",
   "archivos": {
     "teclado.py": "c40266d6cdbebfc22befdd3af8ea060a7b471ce46cb2ce2e2ec52a4c2ee8f461",
     "motor.py": "218b3f850d686365b8d5ee45cfd051904743258b1a8e1ddf2d22fc8c36e7834c",
-    "controlador.py": "daa3a98628422e853a34c2cd43446bcfdcf67e3b49ab3978357d7e4a150a950f",
+    "controlador.py": "b26ed61a04e81b2f9fa505c62c8053eae20cb426ac2ac44335708ce52f28b60f",
     "gramatica.py": "88213dd696844073808be126a7f88729507ce2b8b4ce97dcd68b0c078392f220",
     "uia.py": "51dbe875092d2a26a73d420aa4d9076569d13add18e5d936890bf18fa5974bbe",
     "ortografia_windows.py": "e739a70e910cfbfc0d02dfbd37b32511da9b3fe175304466da4299a6b6639acc",
     "actualizador.py": "eadf148e043502a22cda161113f3f164e6035b54abfdc3d4c3dc1245471511a3",
-    "version.py": "6828ad5bb91b138f47efd910263f33bc4d34b0bd64d4b3f135bff146aa80c408",
+    "version.py": "02dd19dcab8b6f31fd65e76695da98ff01284b0c441f3c707f1cd4a38f7d62ba",
     "emojis_datos.py": "bcaade2fd80c117aa69f7387cf7807c5e9639ef30d8ee335f080d7a43701fb34",
     "ingles_datos.py": "a64fd6b3ea7185d525391f149a5b129eec40e13b05884fe714415b5bf395ecba",
     "nombres_datos.py": "46d46037cb3e85dff5841bc6983e11f7da5fa705d2e24382e36da2b1b1a4498b"
   },
   "min_programa": "1.0",
   "historial": [
+    {
+      "version": "1.29",
+      "cambios": [
+        "No separa mal una palabra completada: 'elementos se' ya no pasa a 'elem ese'"
+      ]
+    },
     {
       "version": "1.28",
       "cambios": [
@@ -152,12 +158,6 @@
       "version": "1.10",
       "cambios": [
         "Diario de escritura opcional para analizar errores (apagado por defecto)"
-      ]
-    },
-    {
-      "version": "1.9",
-      "cambios": [
-        "Palabras inglesas de uso diario (reels, streamer, gamer, selfies...) ya no se corrigen"
       ]
     }
   ],
