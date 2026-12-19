@@ -1,21 +1,27 @@
 {
-  "version": "1.29",
-  "commit": "9030cbedd882eb9c37fda066b47b6a9c3ee300e5",
+  "version": "1.30",
+  "commit": "cd044c6c9eaa31b95995980d49908f40630a97c2",
   "archivos": {
     "teclado.py": "c40266d6cdbebfc22befdd3af8ea060a7b471ce46cb2ce2e2ec52a4c2ee8f461",
-    "motor.py": "218b3f850d686365b8d5ee45cfd051904743258b1a8e1ddf2d22fc8c36e7834c",
-    "controlador.py": "b26ed61a04e81b2f9fa505c62c8053eae20cb426ac2ac44335708ce52f28b60f",
+    "motor.py": "f569dcc849ded639957d58cd40742721df2bc18d1a0a4c51c46bf750cc403829",
+    "controlador.py": "df762c8e2dd80ac8ad9d304548e964c8e58c65bf1765f13e3b9dfc016d42f7da",
     "gramatica.py": "88213dd696844073808be126a7f88729507ce2b8b4ce97dcd68b0c078392f220",
     "uia.py": "51dbe875092d2a26a73d420aa4d9076569d13add18e5d936890bf18fa5974bbe",
     "ortografia_windows.py": "e739a70e910cfbfc0d02dfbd37b32511da9b3fe175304466da4299a6b6639acc",
     "actualizador.py": "eadf148e043502a22cda161113f3f164e6035b54abfdc3d4c3dc1245471511a3",
-    "version.py": "02dd19dcab8b6f31fd65e76695da98ff01284b0c441f3c707f1cd4a38f7d62ba",
+    "version.py": "b8222caeb3cef8e0373552f9a66a7a292cd13116dc24f0e3e84860feaf75ba36",
     "emojis_datos.py": "bcaade2fd80c117aa69f7387cf7807c5e9639ef30d8ee335f080d7a43701fb34",
     "ingles_datos.py": "a64fd6b3ea7185d525391f149a5b129eec40e13b05884fe714415b5bf395ecba",
     "nombres_datos.py": "46d46037cb3e85dff5841bc6983e11f7da5fa705d2e24382e36da2b1b1a4498b"
   },
   "min_programa": "1.0",
   "historial": [
+    {
+      "version": "1.30",
+      "cambios": [
+        "No pone tilde a 'que' a media frase en exclamaciones o preguntas largas"
+      ]
+    },
     {
       "version": "1.29",
       "cambios": [
@@ -152,12 +158,6 @@
       "version": "1.11",
       "cambios": [
         "Diario: teclas F, velocidad de la barra y palabras adivinadas"
-      ]
-    },
-    {
-      "version": "1.10",
-      "cambios": [
-        "Diario de escritura opcional para analizar errores (apagado por defecto)"
       ]
     }
   ],
