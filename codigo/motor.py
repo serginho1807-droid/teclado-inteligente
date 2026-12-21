@@ -430,6 +430,18 @@ class Motor:
                 if c != w and self.frec.get(c, 0) >= COMUN and self.win.correcta(c):
                     r = c
                     break
+            if r is None and len(w) >= 6:
+                # dos pares al revés de una palabra muy usada: "priemor" -> primero
+                for i in range(len(w) - 1):
+                    for j in range(i + 2, len(w) - 1):
+                        c = (w[:i] + w[i + 1] + w[i] + w[i + 2:j]
+                             + w[j + 1] + w[j] + w[j + 2:])
+                        if (c != w and self.frec.get(c, 0) >= 200000
+                                and self.win.correcta(c)):
+                            r = c
+                            break
+                    if r:
+                        break
         if len(self._erratas) > 20000:
             self._erratas.clear()
         self._erratas[w] = r
