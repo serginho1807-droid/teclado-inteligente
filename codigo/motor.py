@@ -1151,6 +1151,8 @@ class Motor:
         # concordancia: "eses estilo" -> "ese estilo", "estes dia" -> "este dia"
         aa = sin_tildes(a)                       # "estés" (ya corregida) cuenta como "estes"
         if (aa not in DET_PLURAL and len(b) > 2 and not b.endswith("s")
+                and self.frec.get(aa, 0) < 50000      # "algunos cliente": falta la s, no es error
+                and aa not in PIDE_PLURAL
                 and b not in NO_SUSTANTIVO and self.conocida(b)):
             for corte in (1, 2):
                 base = aa[:-corte]
