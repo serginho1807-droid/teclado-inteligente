@@ -592,6 +592,9 @@ class Controlador:
             return False                             # las dos existen: no tocar
         if self.m.conocida(actual1.lower()) and self.m.conocida(l2):
             return False                             # "eleme"->"elementos se": ya quedó bien, no "elem ese"
+        if (self.m.conocida(actual1.lower()) and self.m.conocida(final.lower())
+                and sorted(final.lower()) == sorted(l2)):
+            return False                             # "de lso" -> "de los": letras cambiadas, no "del so"
         opciones = []
         if len(l1) > 1:
             opciones.append((o1[:-1], o1[-1] + o2))  # "Creoq ue" -> "Creo que"
