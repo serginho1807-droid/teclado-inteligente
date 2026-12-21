@@ -1,21 +1,27 @@
 {
-  "version": "1.35",
-  "commit": "b4382f3771b1218f313eecfea02b19f14a979470",
+  "version": "1.36",
+  "commit": "9046344a6a056723455c126ef2031fd76c269978",
   "archivos": {
     "teclado.py": "4f29107e24fa9f2acb2d6b919a6e1a336b57e5433a8954cca53b46ce3c7b5ab9",
-    "motor.py": "655cd7bfe0a4a424e56c2ebc8a6fa10e33ccedf5423dd98a9bdade97b0691234",
+    "motor.py": "ddf0160eb420388022c879363180ae8b37598a7985b0847a3f1a1f523f158847",
     "controlador.py": "db590cd93dc5dd1ece9e8ac855188f0007cd65a2437b771de112381c9d042043",
     "gramatica.py": "d0fcc96485308f9f242662309c40bc78e043353a0640c579ddd97d01cd9c6738",
     "uia.py": "51dbe875092d2a26a73d420aa4d9076569d13add18e5d936890bf18fa5974bbe",
     "ortografia_windows.py": "e739a70e910cfbfc0d02dfbd37b32511da9b3fe175304466da4299a6b6639acc",
     "actualizador.py": "eadf148e043502a22cda161113f3f164e6035b54abfdc3d4c3dc1245471511a3",
-    "version.py": "6e9ee1bc2947607c5528ea8288b45788708441600be0dc244027a2763414b6e9",
+    "version.py": "da3b16bfd7ec95732f2d83989a28bc88dccb0b206b8351785e87015062dd2b6e",
     "emojis_datos.py": "bcaade2fd80c117aa69f7387cf7807c5e9639ef30d8ee335f080d7a43701fb34",
     "ingles_datos.py": "a64fd6b3ea7185d525391f149a5b129eec40e13b05884fe714415b5bf395ecba",
     "nombres_datos.py": "46d46037cb3e85dff5841bc6983e11f7da5fa705d2e24382e36da2b1b1a4498b"
   },
   "min_programa": "1.0",
   "historial": [
+    {
+      "version": "1.36",
+      "cambios": [
+        "Arreglo: 'algunos cliente' ya no se cambia a 'algun cliente' (deja algunos y propone clientes)"
+      ]
+    },
     {
       "version": "1.35",
       "cambios": [
@@ -146,14 +152,6 @@
         "Barra 4 veces m\u00e1s r\u00e1pida",
         "'aldo' -> 'lado'",
         "'ana' -> 'Ana' (no 'a\u00f1a')"
-      ]
-    },
-    {
-      "version": "1.16",
-      "cambios": [
-        "No parte palabras de forma rara (teclaro=teclado, depues=despues)",
-        "el espacio ya no pone palabras rarisimas (etarras, lantana)",
-        "correcciones mas parecidas a lo escrito"
       ]
     }
   ],
