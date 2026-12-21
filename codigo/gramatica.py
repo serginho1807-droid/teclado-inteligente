@@ -171,14 +171,17 @@ class Gramatica:
                     # etiqueta como pronombre/X; tras "mí" solo van pronombres de verdad
                     elif sig.pos_ in ("PRON", "X") and sw_ not in PRONOMBRES:
                         es_det = True
-                if (w in ("esta", "estas") and es_det and i > 0
+                if (w in ("esta", "estas") and es_det and i > 0 and sig.pos_ != "NOUN"
                         and (toks[i - 1].pos_ in ("NOUN", "PROPN")
                              or "Prs" in toks[i - 1].morph.get("PronType")
                              and toks[i - 1].pos_ == "PRON")):
                     # el demostrativo va delante, no detrás de un sustantivo o
                     # pronombre: "mi mamá esta feliz" = "mi mamá está feliz"
                     es_det = False
-                if es_det and sig.pos_ == "ADJ":
+                if (es_det and w == "el" and sig.pos_ == "ADJ"
+                        and sig.text.lower() not in PRONOMBRES | {"mismo"}):
+                    pass                            # "el inferior", "el armado": adjetivo sustantivado
+                elif es_det and sig.pos_ == "ADJ":
                     # "esta feliz noticia" (determinante) / "está feliz." (verbo):
                     # el adjetivo solo hace de determinante si luego viene un sustantivo
                     tras = siguiente(i + 1)
