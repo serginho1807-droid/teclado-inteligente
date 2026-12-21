@@ -70,6 +70,9 @@ user32.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
 user32.GetWindowLongW.argtypes = [wt.HWND, ctypes.c_int]
 user32.SetWindowLongW.argtypes = [wt.HWND, ctypes.c_int, ctypes.c_long]
 user32.MapVirtualKeyW.restype = wt.UINT
+user32.MapVirtualKeyExW.restype = wt.UINT
+user32.MapVirtualKeyExW.argtypes = [wt.UINT, wt.UINT, ctypes.c_void_p]
+user32.GetKeyboardLayout.restype = ctypes.c_void_p
 kernel32.OpenProcess.restype = wt.HANDLE
 
 MARCA = 0x7EC1AD0          # marca nuestras pulsaciones para no leerlas
@@ -111,6 +114,7 @@ class Salida:
         self.libre = threading.Event()   # cerrado mientras Windows espera por tu tecla:
         self.libre.set()                 # lo nuestro va siempre DETRÁS de ella
         self.ultima_real = 0.0           # cuándo llegó tu última tecla
+        self.muerta = 0.0                # pulsaste una tilde (tecla muerta) y falta la vocal
         threading.Thread(target=self._bucle, daemon=True).start()
 
     def ocupada(self):
@@ -137,6 +141,10 @@ class Salida:
             espera = 0.025 - (time.time() - self.ultima_real)
             if espera > 0:
                 time.sleep(espera)
+            # con una tilde pendiente en el programa, lo nuestro se la comería
+            # ("tambien ´a" -> "animo"): esperar a que llegue la vocal (máx. 1,5 s)
+            while self.muerta and time.time() - self.muerta < 1.5:
+                time.sleep(0.01)
             try:
                 self._enviar(*item)
             finally:
@@ -152,9 +160,13 @@ class Salida:
                 user32.SendInput(2, arr, ctypes.sizeof(INPUT))
                 return
             ev = []
-            for vk in (0xA2, 0xA3, 0xA4, 0xA5):          # soltar Ctrl/Alt si siguen
-                if user32.GetAsyncKeyState(vk) & 0x8000:
-                    ev.append(_ki(vk, 0, 2))
+            abajo = lambda v: user32.GetAsyncKeyState(v) & 0x8000
+            if not (abajo(0xA5) or abajo(0x12) and abajo(0x11)):
+                # soltar Ctrl si sigue pulsado (Ctrl+2 para elegir), pero nunca AltGr:
+                # estás escribiendo "@" y soltarlo convertía la arroba en "q"
+                for vk in (0xA2, 0xA3, 0xA4):
+                    if abajo(vk):
+                        ev.append(_ki(vk, 0, 2))
             for _ in range(supr):                         # Supr: lo de la derecha
                 ev += [_ki(0x2E, 0, 1), _ki(0x2E, 0, 1 | 2)]
             for _ in range(n):
@@ -249,7 +261,7 @@ def traducir_tecla(vk, scan, hwnd):
     if BLOQ_MAYUS[0]:                                 # Bloq Mayús
         estado[0x14] = 0x01
     buf = ctypes.create_unicode_buffer(8)
-    n = user32.ToUnicodeEx(vk, scan, estado, buf, 8, 4, hkl)
+    n = user32.ToUnicodeEx(vk, scan, estado, buf, 8, 4, ctypes.c_void_p(hkl))
     return buf.value[:n] if n > 0 else None
 
 
@@ -670,11 +682,17 @@ class App:
             self.caracter = traducir_tecla(vk, data.scanCode, hwnd)
         except Exception:
             self.caracter = None
-        car = user32.MapVirtualKeyW(vk, 2)
+        # con la distribución de esa ventana (no la de este hilo): ¿es una tilde?
+        car = user32.MapVirtualKeyExW(vk, 2, user32.GetKeyboardLayout(
+            user32.GetWindowThreadProcessId(hwnd, None)))
         if (self.ctl.salida.ocupada() and not ctrl and not alt and not self.acento
                 and not car & 0x80000000 and self._en_cola(vk)):
             self._suprimir()         # (lanza excepción: va al final)
+        if not car & 0x80000000 and vk not in (0x10, 0x11, 0x12, 0xA0, 0xA1, 0xA2, 0xA3,
+                                               0xA4, 0xA5, 0x14):
+            self.ctl.salida.muerta = 0.0         # la vocal ya llegó: puede seguir
         if car & 0x80000000:                     # tecla de tilde (muerta)
+            self.ctl.salida.muerta = time.time()
             base = chr(car & 0xFFFF)
             if shift and base == "´":
                 base = "¨"
