@@ -1,21 +1,27 @@
 {
-  "version": "1.36",
-  "commit": "9046344a6a056723455c126ef2031fd76c269978",
+  "version": "1.37",
+  "commit": "1c9c28e37404414dde380000a541880a41718953",
   "archivos": {
     "teclado.py": "4f29107e24fa9f2acb2d6b919a6e1a336b57e5433a8954cca53b46ce3c7b5ab9",
-    "motor.py": "ddf0160eb420388022c879363180ae8b37598a7985b0847a3f1a1f523f158847",
-    "controlador.py": "db590cd93dc5dd1ece9e8ac855188f0007cd65a2437b771de112381c9d042043",
+    "motor.py": "71502fafbde6af919870cb0a76fa3c43a60f7f4c03ce34d535b0840b7dcf2c06",
+    "controlador.py": "4d0a8beb913d123936603dff181fe3c8163fde2f9267dcbe5de5e2928205ad23",
     "gramatica.py": "d0fcc96485308f9f242662309c40bc78e043353a0640c579ddd97d01cd9c6738",
     "uia.py": "51dbe875092d2a26a73d420aa4d9076569d13add18e5d936890bf18fa5974bbe",
     "ortografia_windows.py": "e739a70e910cfbfc0d02dfbd37b32511da9b3fe175304466da4299a6b6639acc",
     "actualizador.py": "eadf148e043502a22cda161113f3f164e6035b54abfdc3d4c3dc1245471511a3",
-    "version.py": "da3b16bfd7ec95732f2d83989a28bc88dccb0b206b8351785e87015062dd2b6e",
+    "version.py": "3cdf2bfc69dde1c3b226b0018bf0ef640224c68ca3413e337c77d8f795f27f8d",
     "emojis_datos.py": "bcaade2fd80c117aa69f7387cf7807c5e9639ef30d8ee335f080d7a43701fb34",
     "ingles_datos.py": "a64fd6b3ea7185d525391f149a5b129eec40e13b05884fe714415b5bf395ecba",
     "nombres_datos.py": "46d46037cb3e85dff5841bc6983e11f7da5fa705d2e24382e36da2b1b1a4498b"
   },
   "min_programa": "1.0",
   "historial": [
+    {
+      "version": "1.37",
+      "cambios": [
+        "Arreglo: palabras corrientes como 'esta' ya no salen con may\u00fascula en mitad de frase"
+      ]
+    },
     {
       "version": "1.36",
       "cambios": [
@@ -144,14 +150,6 @@
         "Ya no escribe '\u00e9l 13%' ni cambia siempre 'esta' por 'est\u00e1'",
         "Descargalos -> desc\u00e1rgalos",
         "Mejor con errores de dedo: pra -> para, lod -> los"
-      ]
-    },
-    {
-      "version": "1.17",
-      "cambios": [
-        "Barra 4 veces m\u00e1s r\u00e1pida",
-        "'aldo' -> 'lado'",
-        "'ana' -> 'Ana' (no 'a\u00f1a')"
       ]
     }
   ],
