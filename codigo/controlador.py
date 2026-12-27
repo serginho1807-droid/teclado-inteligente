@@ -468,8 +468,12 @@ class Controlador:
                 if self.diario:
                     k1, kn = self._adivinada(a, final)
                     self._d("pal", w=w, f=final, s=sep, ant=anterior, k1=k1, kn=kn)
+                pa = self._palabra_antes(a)[0]
                 if (final[:1].isupper() and final[1:].islower() and len(final) > 2
-                        and not self._inicio_frase(a)):
+                        and not self._inicio_frase(a) and pa and pa[:1].islower()
+                        and not self.texto[:a].rstrip().endswith((".", "!", "?", ":"))):
+                    # solo tras una palabra en minúscula de la misma frase: si no
+                    # sabemos dónde empieza ("Esta" al principio) no es un nombre
                     self.m.propio_visto(final)     # nombre escrito con mayúscula: aprenderlo
                 if self.cfg.get("tildes_contexto", True) and sep != "\n":
                     if not self._espacio_movido(a, w, final):
