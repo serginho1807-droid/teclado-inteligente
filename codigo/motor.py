@@ -1220,6 +1220,8 @@ class Motor:
             return self.propios_cache[w]
         forma = None
         tuyo = self.propios.get(w)
+        if tuyo and self.frec.get(w, 0) >= 30000 and self.win and self.win.correcta(w):
+            tuyo = None              # palabra corriente ("esta", "busca"): no es un nombre
         if tuyo and tuyo.get("veces", 0) >= 2:
             forma = tuyo["forma"]                       # nombres que tú escribes así
         if not forma:
